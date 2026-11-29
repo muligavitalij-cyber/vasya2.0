@@ -10,6 +10,7 @@ from flask import Flask, jsonify, request, send_file, send_from_directory
 
 from pixabay_photo import process_photo_markers, search_pixabay_photo
 from prompt_builder import build_system_prompt, clean_display_text
+from web_search import needs_web_search, web_search
 
 try:
     import edge_tts
@@ -68,7 +69,6 @@ def get_api_keys() -> list[str]:
         "OPENROUTER_API_KEY_6",
         "OPENROUTER_API_KEY_7",
         "OPENROUTER_API_KEY_8",
-        # "OPENROUTER_API_KEY_9",
     ]
 
     keys: list[str] = []
@@ -195,7 +195,7 @@ def _build_api_messages(
             role = item.get("role")
             if role not in ("user", "assistant"):
                 continue
-            txt = str(item.get("text") or "").strip()
+            txt = str(item.get("content") or item.get("text") or "").strip()
             if not txt:
                 continue
             api_messages.append({"role": role, "content": txt[:2500]})
@@ -279,7 +279,7 @@ def api_chat():
     try:
         data = request.get_json(silent=True) or {}
         user_text = str(data.get("message") or "").strip()
-        mode = str(data.get("mode") or "auto").strip().lower()
+        mode = str(data.get("model_mode") or data.get("mode") or "auto").strip().lower()
         preferred_language = str(data.get("language") or "auto").strip().lower()
         history = data.get("history") or []
         image_data_url = str(data.get("image") or data.get("image_base64") or "").strip()
@@ -294,8 +294,14 @@ def api_chat():
                 "error": "Missing API keys",
             }), 200
 
+        search_context = ""
+        used_search = False
+        if user_text and needs_web_search(user_text):
+            search_context = web_search(user_text, max_results=5)
+            used_search = bool(search_context)
+
         system_prompt = build_system_prompt(
-            search_context="",
+            search_context=search_context,
             mode=mode,
             has_image=bool(image_data_url),
             preferred_language=preferred_language,
@@ -355,6 +361,7 @@ def api_chat():
             "reply": cleaned_text,
             "photos": photos,
             "language": preferred_language,
+            "used_search": used_search,
             "debug_error": last_err if not raw_reply else None,
         })
 
@@ -395,3 +402,4 @@ def api_tts():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port, debug=False)
+    

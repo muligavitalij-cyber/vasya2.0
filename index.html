@@ -25,8 +25,8 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 10px 12px;
+      gap: 6px;
+      padding: 10px 10px;
       background: #f9fafb;
       border-bottom: 1px solid #e5e7eb;
     }
@@ -35,24 +35,32 @@
       color: #111827;
       border: 1px solid #d1d5db;
       border-radius: 10px;
-      padding: 8px 11px;
+      padding: 8px 10px;
       font-size: 14px;
       cursor: pointer;
+      white-space: nowrap;
     }
     .icon-btn.listening {
       background: #fee2e2;
       border-color: #ef4444;
       color: #991b1b;
     }
-    .model-select {
-      flex: 1;
-      max-width: 210px;
+    .model-select, .lang-select {
+      min-width: 0;
       background: #ffffff;
       color: #111827;
       border: 1px solid #d1d5db;
       border-radius: 10px;
-      padding: 8px 10px;
-      font-size: 14px;
+      padding: 8px 8px;
+      font-size: 13px;
+    }
+    .model-select {
+      flex: 1.2;
+      max-width: 170px;
+    }
+    .lang-select {
+      flex: 0.9;
+      max-width: 122px;
     }
 
     .limit-bar {
@@ -187,7 +195,7 @@
       color: #111827;
       border: 1px solid #e5e7eb;
       white-space: normal;
-      overflow-x: visible;
+      overflow-x: hidden;
     }
     .msg-meta {
       display: flex;
@@ -354,19 +362,24 @@
       overflow-wrap: normal;
       word-break: normal;
     }
-    .msg.assistant table {
-      display: block;
+    .table-scroll-wrap {
+      width: 100%;
       max-width: 100%;
       overflow-x: auto;
       -webkit-overflow-scrolling: touch;
-      border-collapse: collapse;
       margin: 8px 0;
-      font-size: 13.5px;
+      border-radius: 8px;
+    }
+    .msg.assistant table {
+      width: max-content;
+      min-width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
     }
     .msg.assistant th,
     .msg.assistant td {
       border: 1px solid #d1d5db;
-      padding: 6px 9px;
+      padding: 7px 10px;
       text-align: left;
       white-space: nowrap;
     }
@@ -521,6 +534,8 @@
     }
   </style>
 </head>
+
+
 <body>
   <header class="top-bar">
     <button id="openSidebarBtn" class="icon-btn" type="button" aria-label="Відкрити чати">☰</button>
@@ -531,9 +546,16 @@
       <option value="smart">Смарт</option>
       <option value="pro">Про</option>
     </select>
+    <select id="langSelect" class="lang-select" aria-label="Вибір мови">
+      <option value="auto">🌐 Авто</option>
+      <option value="uk">🇺🇦 Українська</option>
+      <option value="en">🇬🇧 English</option>
+      <option value="pl">🇵🇱 Polski</option>
+      <option value="de">🇩🇪 Deutsch</option>
+      <option value="es">🇪🇸 Español</option>
+    </select>
     <button id="newChatBtn" class="pill-btn" type="button">+ Новий</button>
   </header>
-
   <div class="limit-bar">
     <span id="limitRemainingText">Ліміт: 250 / 250</span>
     <span id="requestEstimateBadge" class="tier-badge">Малий • 1 од.</span>
@@ -565,11 +587,26 @@
       <button id="sendBtn" class="send-btn" type="submit">Надіслати</button>
     </form>
   </div>
-
   <script>
     const STORAGE_KEY = "vasya_ai_2_1_70_chats";
     const DAILY_LIMIT = 250;
     const COSTS = { small: 1, medium: 3, large: 10 };
+
+    const VOICE_BY_LANG = {
+      uk: "uk-UA-OstapNeural",
+      en: "en-US-GuyNeural",
+      pl: "pl-PL-MarekNeural",
+      de: "de-DE-ConradNeural",
+      es: "es-ES-AlvaroNeural"
+    };
+
+    const SPEECH_LOCALE_BY_LANG = {
+      uk: "uk-UA",
+      en: "en-US",
+      pl: "pl-PL",
+      de: "de-DE",
+      es: "es-ES"
+    };
 
     const LARGE_RE = /(великий код|напиши код|напиши програму|напиши сайт|напиши скрипт|твір|есе|велике есе|доповідь|реферат|з нуля|архітектур|детальний розбір|повний код|багато коду)/i;
     const MEDIUM_RE = /(поясни|інформац|порівняй|приклади|як працює|зроби план|короткий код|фрагмент коду|виправ помилку|чому|навіщо|задача|дз|домашка|розв'яжи|розвяжи)/i;
@@ -581,6 +618,7 @@
     const closeSidebarBtn = document.getElementById("closeSidebarBtn");
     const newChatBtn = document.getElementById("newChatBtn");
     const modelSelect = document.getElementById("modelSelect");
+    const langSelect = document.getElementById("langSelect");
     const chatListEl = document.getElementById("chatList");
     const messagesEl = document.getElementById("messages");
     const composerForm = document.getElementById("composerForm");
@@ -611,12 +649,43 @@
       return new Date().toISOString().slice(0, 10);
     }
 
+    function normalizeLangCode(lang) {
+      const clean = String(lang || "auto").trim().toLowerCase();
+      if (clean === "auto") return "auto";
+      const base = clean.split("-")[0];
+      return VOICE_BY_LANG[base] ? base : "auto";
+    }
+
+    function getSelectedLanguage() {
+      const fromSelect = langSelect && langSelect.value;
+      const fromState = state && state.language;
+      return normalizeLangCode(fromSelect || fromState || "auto");
+    }
+
+    function resolveSpeechLangCode() {
+      const selected = getSelectedLanguage();
+      if (selected !== "auto") return selected;
+      const navBase = String(navigator.language || "uk").slice(0, 2).toLowerCase();
+      return VOICE_BY_LANG[navBase] ? navBase : "uk";
+    }
+
+    function getVoiceForSelectedLanguage() {
+      const code = resolveSpeechLangCode();
+      return VOICE_BY_LANG[code] || "uk-UA-OstapNeural";
+    }
+
+    function getSpeechLocale() {
+      const code = resolveSpeechLangCode();
+      return SPEECH_LOCALE_BY_LANG[code] || "uk-UA";
+    }
+
     function defaultState() {
       const firstId = "chat_" + Date.now();
       return {
         clientId: "u_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now().toString(36),
         activeChatId: firstId,
         mode: "auto",
+        language: "auto",
         usage: {
           day: todayUtc(),
           used: 0,
@@ -651,6 +720,7 @@
         if (!parsed.clientId) {
           parsed.clientId = "u_" + Math.random().toString(36).slice(2, 10);
         }
+        parsed.language = normalizeLangCode(parsed.language);
         if (!parsed.usage || parsed.usage.day !== todayUtc()) {
           parsed.usage = { day: todayUtc(), used: 0, limit: DAILY_LIMIT };
         }
@@ -666,9 +736,10 @@
       } catch {}
     }
 
-    function buildThoughtsTrace({ userText, replyText, photos, effectiveMode, hadImage, isError }) {
+    function buildThoughtsTrace({ userText, replyText, photos, effectiveMode, language, hadImage, isError }) {
       const lines = [];
       lines.push(`• Режим роботи: ${effectiveMode || "auto"}`);
+      lines.push(`• Мова відповіді: ${language || "auto"}`);
       if (hadImage) {
         lines.push("• Розглядаю прикріплене фото");
       }
@@ -683,7 +754,7 @@
         );
       }
 
-      if (/новин|курс|погод|сьогодні|2026|хто такий|що таке|де /i.test(lower)) {
+      if (/новин|курс|погод|сьогодні|2026|хто такий|що таке|де |коли |скільки /i.test(lower)) {
         lines.push("• Перевіряв дані через вебпошук");
       }
 
@@ -735,41 +806,26 @@
     }
 
     function cleanForSpeech(rawText) {
-      let s = String(rawText || "")
-        .replace(/```[\s\S]*?```/g, " далі йде блок коду ")
-        .replace(/`[^`]+`/g, " ")
-        .replace(/\[PHOTO:[^\]]*\]/gi, " ");
-
-      s = s
-        .replace(/(\d+)\s*\/\s*(\d+)/g, "$1 на $2")
-        .replace(/(\d+(?:[.,]\d+)?)\s*%/g, "$1 відсотків")
-        .replace(/\s*=\s*/g, " дорівнює ")
-        .replace(/\s*[×*·]\s*/g, " помножити на ")
-        .replace(/\s*÷\s*/g, " поділити на ")
-        .replace(/\s*\+\s*/g, " плюс ")
-        .replace(/\s*-\s*/g, " мінус ")
-        .replace(/[()[\]{}<>|~#_*\\]/g, " ");
-
-      s = s.replace(/(?:\b\d+(?:[.,]\d+)?\b[\s,;:]*){6,}/g, (match) => {
-        const nums = match.match(/\b\d+(?:[.,]\d+)?\b/g) || [];
-        const head = nums.slice(0, 3).join(", ");
-        return `${head} та інші числа `;
-      });
-
-      return s.replace(/\s+/g, " ").trim();
+      return String(rawText || "")
+        .replace(/```[\s\S]*?```/g, " блок коду ")
+        .replace(/[*_`~#<>|]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
     }
 
-    function pickUkrainianVoice() {
+    function pickBrowserVoiceForLang(langCode) {
       if (!("speechSynthesis" in window)) return null;
       const voices = window.speechSynthesis.getVoices() || [];
+      const base = String(langCode || "uk").toLowerCase();
+      const locale = String(SPEECH_LOCALE_BY_LANG[base] || "uk-UA").toLowerCase();
       return (
-        voices.find((v) => v.lang && v.lang.toLowerCase() === "uk-ua") ||
-        voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("uk")) ||
+        voices.find((v) => v.lang && v.lang.toLowerCase() === locale) ||
+        voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(base)) ||
         null
       );
     }
 
-    function speakFallbackBrowser(cleaned, msgIndex, sessionId) {
+    function speakFallbackBrowser(cleaned, msgIndex, sessionId, langCode, locale) {
       if (!("speechSynthesis" in window) || sessionId !== speechSessionId) {
         if (sessionId === speechSessionId) {
           speakingIndex = null;
@@ -779,10 +835,10 @@
       }
 
       const utterance = new SpeechSynthesisUtterance(cleaned);
-      utterance.lang = "uk-UA";
-      const uaVoice = pickUkrainianVoice();
-      if (uaVoice) {
-        utterance.voice = uaVoice;
+      utterance.lang = locale;
+      const matchedVoice = pickBrowserVoiceForLang(langCode);
+      if (matchedVoice) {
+        utterance.voice = matchedVoice;
       }
 
       utterance.onend = () => {
@@ -824,6 +880,9 @@
       }
 
       const sessionId = speechSessionId;
+      const langCode = resolveSpeechLangCode();
+      const voice = getVoiceForSelectedLanguage();
+      const locale = getSpeechLocale();
       speakingIndex = msgIndex;
       renderMessages();
 
@@ -833,14 +892,15 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             text: cleaned,
-            voice: "uk-UA-OstapNeural"
+            voice,
+            language: langCode
           })
         });
 
         if (sessionId !== speechSessionId) return;
 
         if (!res.ok) {
-          speakFallbackBrowser(cleaned, msgIndex, sessionId);
+          speakFallbackBrowser(cleaned, msgIndex, sessionId, langCode, locale);
           return;
         }
 
@@ -848,7 +908,7 @@
         if (sessionId !== speechSessionId) return;
 
         if (!blob || blob.size === 0) {
-          speakFallbackBrowser(cleaned, msgIndex, sessionId);
+          speakFallbackBrowser(cleaned, msgIndex, sessionId, langCode, locale);
           return;
         }
 
@@ -867,21 +927,21 @@
             stopSpeech(false);
             speakingIndex = msgIndex;
             renderMessages();
-            speakFallbackBrowser(cleaned, msgIndex, sessionId);
+            speakFallbackBrowser(cleaned, msgIndex, sessionId, langCode, locale);
           }
         };
 
         await audio.play();
       } catch {
         if (sessionId === speechSessionId) {
-          speakFallbackBrowser(cleaned, msgIndex, sessionId);
+          speakFallbackBrowser(cleaned, msgIndex, sessionId, langCode, locale);
         }
       }
     }
 
     if ("speechSynthesis" in window) {
       window.speechSynthesis.onvoiceschanged = () => {
-        pickUkrainianVoice();
+        pickBrowserVoiceForLang(resolveSpeechLangCode());
       };
     }
 
@@ -991,6 +1051,20 @@
         }
       }
     }
+
+    function wrapTablesForMobile(containerEl) {
+      if (!containerEl) return;
+      const tables = containerEl.querySelectorAll("table");
+      tables.forEach((tbl) => {
+        if (tbl.parentElement && tbl.parentElement.classList.contains("table-scroll-wrap")) {
+          return;
+        }
+        const wrap = document.createElement("div");
+        wrap.className = "table-scroll-wrap";
+        tbl.parentNode.insertBefore(wrap, tbl);
+        wrap.appendChild(tbl);
+      });
+    }
     function updateAttachmentUi() {
       if (pendingImageBase64) {
         attachmentThumb.src = pendingImageBase64;
@@ -1097,6 +1171,17 @@
       saveState();
     });
 
+    langSelect.value = normalizeLangCode(state.language);
+    document.documentElement.lang = resolveSpeechLangCode();
+    langSelect.addEventListener("change", () => {
+      state.language = normalizeLangCode(langSelect.value);
+      document.documentElement.lang = resolveSpeechLangCode();
+      if (recognition) {
+        recognition.lang = getSpeechLocale();
+      }
+      saveState();
+    });
+
     messageInput.addEventListener("input", updateLimitUi);
 
     clearAttachmentBtn.addEventListener("click", () => {
@@ -1144,12 +1229,13 @@
 
     if (SpeechRecognitionCtor) {
       recognition = new SpeechRecognitionCtor();
-      recognition.lang = "uk-UA";
+      recognition.lang = getSpeechLocale();
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
 
       recognition.onstart = () => {
         isRecognizing = true;
+        recognition.lang = getSpeechLocale();
         micBtn.classList.add("listening");
         micBtn.textContent = "⏹";
       };
@@ -1185,6 +1271,7 @@
         recognition.stop();
       } else {
         try {
+          recognition.lang = getSpeechLocale();
           recognition.start();
         } catch {}
       }
@@ -1320,6 +1407,7 @@
           if (msg.role === "assistant" && typeof marked !== "undefined") {
             const bodyDiv = document.createElement("div");
             bodyDiv.innerHTML = marked.parse(msg.text);
+            wrapTablesForMobile(bodyDiv);
             renderBookFractions(bodyDiv);
             bubble.appendChild(bodyDiv);
           } else {
@@ -1450,6 +1538,7 @@
       updateLimitUi();
 
       const effectiveMode = resolveEffectiveMode(modelSelect.value, text, Boolean(imageToSend));
+      const selectedLang = getSelectedLanguage();
 
       try {
         const res = await fetch("/api/chat", {
@@ -1458,6 +1547,7 @@
           body: JSON.stringify({
             message: text,
             model_mode: effectiveMode,
+            language: selectedLang,
             image: imageToSend,
             client_id: state.clientId,
             history: activeChat.messages.slice(-8, -1).map((m) => ({
@@ -1480,6 +1570,7 @@
                 replyText,
                 photos: replyPhotos,
                 effectiveMode,
+                language: selectedLang,
                 hadImage: Boolean(imageToSend),
                 isError: !res.ok && !replyPhotos.length
               });
@@ -1499,6 +1590,7 @@
           replyText: "",
           photos: [],
           effectiveMode,
+          language: selectedLang,
           hadImage: Boolean(imageToSend),
           isError: true
         });

@@ -139,7 +139,7 @@ def _call_openrouter(
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
-        "HTTP-Referer": os.environ.get("APP_URL", "https://vasya-ai.vercel.app"),
+        "HTTP-Referer": os.environ.get("APP_URL", "https://vasya2-0.vercel.app"),
         "X-Title": "Vasya AI",
     }
 
@@ -270,6 +270,7 @@ def health():
     return jsonify({
         "ok": True,
         "keys_loaded": len(keys),
+        "tavily_loaded": bool((os.environ.get("TAVILY_API_KEY") or "").strip()),
         "tts_available": edge_tts is not None,
     })
 
@@ -280,6 +281,7 @@ def api_chat():
         data = request.get_json(silent=True) or {}
         user_text = str(data.get("message") or "").strip()
         mode = str(data.get("model_mode") or data.get("mode") or "auto").strip().lower()
+        web_mode = str(data.get("web_mode") or data.get("search_mode") or data.get("web_search") or "auto").strip().lower()
         preferred_language = str(data.get("language") or "auto").strip().lower()
         history = data.get("history") or []
         image_data_url = str(data.get("image") or data.get("image_base64") or "").strip()
@@ -296,7 +298,7 @@ def api_chat():
 
         search_context = ""
         used_search = False
-        if user_text and needs_web_search(user_text):
+        if user_text and needs_web_search(user_text, mode=web_mode):
             search_context = web_search(user_text, max_results=5)
             used_search = bool(search_context)
 
@@ -306,6 +308,17 @@ def api_chat():
             has_image=bool(image_data_url),
             preferred_language=preferred_language,
         )
+
+        if search_context:
+            system_prompt += (
+                "\n\n=== АКТУАЛЬНІ ДАНІ З ВЕБПОШУКУ (НА ЗАРАЗ) ===\n"
+                f"{search_context}\n"
+                "=== КІНЕЦЬ ДАНИХ ПОШУКУ ===\n"
+                "КРИТИЧНО ВАЖЛИВО: Вище наведено реальні результати вебпошуку з інтернету за поточний момент. "
+                "Обов'язково відповідай, спираючись на конкретні цифри, факти й дати з цих результатів. "
+                "СУВОРО ЗАБОРОНЕНО писати, що ти не маєш доступу до інтернету або онлайн-даних у реальному часі."
+            )
+
         api_messages = _build_api_messages(
             system_prompt=system_prompt,
             history=history,
@@ -402,4 +415,4 @@ def api_tts():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port, debug=False)
-    
+        

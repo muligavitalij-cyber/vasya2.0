@@ -533,9 +533,7 @@
       cursor: pointer;
     }
   </style>
-</head>
-
-
+  </head>
 <body>
   <header class="top-bar">
     <button id="openSidebarBtn" class="icon-btn" type="button" aria-label="Відкрити чати">☰</button>
@@ -736,7 +734,7 @@
       } catch {}
     }
 
-    function buildThoughtsTrace({ userText, replyText, photos, effectiveMode, language, hadImage, isError }) {
+    function buildThoughtsTrace({ userText, replyText, photos, effectiveMode, language, hadImage, isError, usedSearch }) {
       const lines = [];
       lines.push(`• Режим роботи: ${effectiveMode || "auto"}`);
       lines.push(`• Мова відповіді: ${language || "auto"}`);
@@ -754,8 +752,10 @@
         );
       }
 
-      if (/новин|курс|погод|сьогодні|2026|хто такий|що таке|де |коли |скільки /i.test(lower)) {
+      if (usedSearch === true) {
         lines.push("• Перевіряв дані через вебпошук");
+      } else if (usedSearch === false && /новин|курс|погод|сьогодні|2026|хто такий|що таке|де |коли |скільки /i.test(lower)) {
+        lines.push("• Вебпошук не повернув нових даних для цього запиту");
       }
 
       if (isError) {
@@ -1547,6 +1547,7 @@
           body: JSON.stringify({
             message: text,
             model_mode: effectiveMode,
+            web_mode: "auto",
             language: selectedLang,
             image: imageToSend,
             client_id: state.clientId,
@@ -1559,6 +1560,7 @@
         const data = await res.json();
         const replyText = data.reply || data.response || data.error || "Порожня відповідь від сервера.";
         const replyPhotos = Array.isArray(data.photos) ? data.photos : [];
+        const didSearch = typeof data.used_search === "boolean" ? data.used_search : null;
 
         thinkingMsg.text = replyText;
         thinkingMsg.photos = replyPhotos;
@@ -1572,7 +1574,8 @@
                 effectiveMode,
                 language: selectedLang,
                 hadImage: Boolean(imageToSend),
-                isError: !res.ok && !replyPhotos.length
+                isError: !res.ok && !replyPhotos.length,
+                usedSearch: didSearch
               });
 
         if (typeof data.used === "number" && typeof data.limit === "number") {
@@ -1592,7 +1595,8 @@
           effectiveMode,
           language: selectedLang,
           hadImage: Boolean(imageToSend),
-          isError: true
+          isError: true,
+          usedSearch: false
         });
       }
 
@@ -1604,4 +1608,3 @@
   </script>
 </body>
 </html>
-  

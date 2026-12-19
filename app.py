@@ -73,6 +73,7 @@ class ChatRequest(BaseModel):
 class VideoRequest(BaseModel):
     prompt: str
     model: Optional[str] = None
+    image: Optional[str] = None
     negative_prompt: Optional[str] = None
     num_inference_steps: Optional[int] = 25
     guidance_scale: Optional[float] = 6.0
@@ -359,16 +360,7 @@ async def tts_proxy():
     return JSONResponse(status_code=501, content={"error": "Server TTS not configured"})
 
 
-SPACE_ENDPOINTS: Dict[str, tuple[str, str]] = {
-    "Wan-AI/Wan2.1-T2V-1.3B": (
-        "https://simzy-wan-2-2-i2v-14b-custom-lora.hf.space",
-        "predict",
-    ),
-    "Simzy/Wan_2.2_I2V_14B_Custom_Lora": (
-        "https://simzy-wan-2-2-i2v-14b-custom-lora.hf.space",
-        "predict",
-    ),
-}
+SPACE_ENDPOINTS: Dict[str, tuple[str, str]] = {}
 
 
 def _space_base_url(model: str) -> Optional[str]:
@@ -416,19 +408,36 @@ async def generate_video(req: VideoRequest):
     if hf_token:
         headers["Authorization"] = f"Bearer {hf_token}"
 
-    submit_url = f"{base_url}/gradio_api/call/{api_name}"
-    payload = {"data": [req.prompt]}
+    candidate_urls = [
+        f"{base_url}/gradio_api/call/{api_name}",
+        f"{base_url}/call/{api_name}",
+    ]
+    data_items: List[Any] = []
+    if req.image:
+        data_items.append({"url": req.image} if req.image.startswith(("http://", "https://")) else req.image)
+    data_items.append(req.prompt)
+    payload = {"data": data_items}
 
     async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, read=120.0)) as client:
-        start_resp = await client.post(submit_url, headers=headers, json=payload)
-        if start_resp.status_code >= 400:
+        start_resp = None
+        submit_url = candidate_urls[0]
+        for cand in candidate_urls:
+            submit_url = cand
+            resp = await client.post(cand, headers=headers, json=payload)
+            start_resp = resp
+            if resp.status_code < 400:
+                break
+            if resp.status_code != 404:
+                break
+
+        if start_resp is None or start_resp.status_code >= 400:
             raise HTTPException(
-                status_code=start_resp.status_code,
+                status_code=start_resp.status_code if start_resp else 502,
                 detail={
-                    "error": f"Gradio Space submit failed (HTTP {start_resp.status_code})",
+                    "error": f"Gradio Space submit failed (HTTP {start_resp.status_code if start_resp else 502})",
                     "model": model,
                     "url": submit_url,
-                    "detail": start_resp.text[:500],
+                    "detail": (start_resp.text[:500] if start_resp else ""),
                 },
             )
 
@@ -487,5 +496,5 @@ async def test_video(request: Request):
     except Exception:
         body = {}
     prompt = body.get("prompt") or "cinematic drone shot over pine forest at sunset, smooth camera"
-    req = VideoRequest(prompt=prompt, model=body.get("model"))
+    req = VideoRequest(prompt=prompt, model=body.get("model"), image=body.get("image"))
     return await generate_video(req)

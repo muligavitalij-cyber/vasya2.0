@@ -1339,7 +1339,10 @@
       };
       state.activeChatId = id;
       saveState();
-  
+      renderAll();
+      setSidebarOpen(false);
+    });
+
     const FALLBACK_MODELS = [
       // Код
       { id: "qwen2.5-coder-32b-instruct", name: "Qwen 2.5 Coder 32B Instruct", provider: "Cloudflare", category: "code", task: "code", kind: "chat" },

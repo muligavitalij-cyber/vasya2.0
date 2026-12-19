@@ -23,84 +23,32 @@ RETRY_STATUS_CODES = {401, 402, 403, 404, 408, 409, 429, 500, 502, 503, 504}
 CLOUDFLARE_MODEL_CATALOG: List[Dict[str, Any]] = [
     {"id": "clef-omni", "provider": "Cloudflare", "task": "text_generation", "multimodal": True},
     {"id": "clef-flash", "provider": "Cloudflare", "task": "text_generation", "multimodal": True},
-    {"id": "clairic", "provider": "Cloudflare", "task": "text_generation", "multimodal": False},
     {"id": "deepseek-v4.1-flash-1214", "provider": "DeepSeek", "task": "text_generation", "multimodal": True},
-    {"id": "inkling-2-small", "provider": "Thinking Machines", "task": "text_generation", "multimodal": True},
     {"id": "deepseek-v4.1-flash-1017", "provider": "DeepSeek", "task": "text_generation", "multimodal": True},
-    {"id": "phonellm-mini-alpha-2", "provider": "daily-co", "task": "text_generation", "multimodal": False},
-    {"id": "embeddinggemma-2", "provider": "Google", "task": "multimodal_embeddings", "multimodal": True},
-    {"id": "apertus-v1.5-8b", "provider": "swiss-ai", "task": "text_generation", "multimodal": True},
-    {"id": "eurollm-9b-it", "provider": "utter-project", "task": "text_generation", "multimodal": False},
-    {"id": "clef", "provider": "Cloudflare", "task": "text_generation", "multimodal": True},
     {"id": "qwen3.8-27b", "provider": "Qwen", "task": "text_generation", "multimodal": True},
     {"id": "glm-5.3", "provider": "Z.ai", "task": "text_generation", "multimodal": False},
-    {"id": "moondream3.1-9B-A2B", "provider": "moondream", "task": "image_to_text", "multimodal": True},
     {"id": "gemma-4-26b-a4b-it", "provider": "Google", "task": "text_generation", "multimodal": True},
     {"id": "glm-4.7-flash", "provider": "Z.ai", "task": "text_generation", "multimodal": False},
     {"id": "flux-2-klein-9b", "provider": "Black Forest Labs", "task": "text_to_image", "multimodal": False},
     {"id": "flux-2-klein-4b", "provider": "Black Forest Labs", "task": "text_to_image", "multimodal": False},
     {"id": "flux-2-dev", "provider": "Black Forest Labs", "task": "text_to_image", "multimodal": False},
-    {"id": "aura-2-es", "provider": "Deepgram", "task": "text_to_speech", "multimodal": False},
-    {"id": "aura-2-en", "provider": "Deepgram", "task": "text_to_speech", "multimodal": False},
-    {"id": "granite-4.0-h-micro", "provider": "IBM", "task": "text_generation", "multimodal": False},
-    {"id": "flux", "provider": "Deepgram", "task": "automatic_speech_recognition", "multimodal": False},
-    {"id": "plamo-embedding-1b", "provider": "pfnet", "task": "text_embeddings", "multimodal": False},
-    {"id": "gemma-sea-lion-v4-27b-it", "provider": "aisingapore", "task": "text_generation", "multimodal": False},
-    {"id": "indictrans2-en-indic-1B", "provider": "ai4bharat", "task": "translation", "multimodal": False},
-    {"id": "aura-1", "provider": "Deepgram", "task": "text_to_speech", "multimodal": False},
-    {"id": "lucid-origin", "provider": "Leonardo", "task": "text_to_image", "multimodal": False},
-    {"id": "phoenix-1.0", "provider": "Leonardo", "task": "text_to_image", "multimodal": False},
     {"id": "gpt-oss-20b", "provider": "OpenAI", "task": "text_generation", "multimodal": False},
     {"id": "gpt-oss-120b", "provider": "OpenAI", "task": "text_generation", "multimodal": False},
-    {"id": "smart-turn-v2", "provider": "Pipecat", "task": "audio_turn_detection", "multimodal": False},
-    {"id": "qwen3-embedding-0.6b", "provider": "Qwen", "task": "text_embeddings", "multimodal": False},
-    {"id": "nova-3", "provider": "Deepgram", "task": "automatic_speech_recognition", "multimodal": False},
     {"id": "llama-4-scout-17b-16e-instruct", "provider": "Meta", "task": "text_generation", "multimodal": True},
     {"id": "mistral-small-3.1-24b-instruct", "provider": "Mistral", "task": "text_generation", "multimodal": True},
     {"id": "qwen2.5-coder-32b-instruct", "provider": "Qwen", "task": "text_generation", "multimodal": False},
-    {"id": "bge-reranker-base", "provider": "BAAI", "task": "text_classification", "multimodal": False},
-    {"id": "llama-guard-3-8b", "provider": "Meta", "task": "text_generation", "multimodal": False},
-    {"id": "bge-m3", "provider": "BAAI", "task": "text_embeddings", "multimodal": False},
-    {"id": "whisper-large-v3-turbo", "provider": "OpenAI", "task": "automatic_speech_recognition", "multimodal": False},
-    {"id": "mistral-7b-instruct-v0.2-lora", "provider": "Mistral", "task": "text_generation", "multimodal": False},
-    {"id": "bge-large-en-v1.5", "provider": "BAAI", "task": "text_embeddings", "multimodal": False},
-    {"id": "bge-small-en-v1.5", "provider": "BAAI", "task": "text_embeddings", "multimodal": False},
-    {"id": "bge-base-en-v1.5", "provider": "BAAI", "task": "text_embeddings", "multimodal": False},
-    {"id": "distilbert-sst-2-int8", "provider": "Hugging Face", "task": "text_classification", "multimodal": False},
-    {"id": "m2m100-1.2b", "provider": "Meta", "task": "translation", "multimodal": False},
-    {"id": "resnet-50", "provider": "Microsoft", "task": "image_classification", "multimodal": False},
-    {"id": "whisper", "provider": "OpenAI", "task": "automatic_speech_recognition", "multimodal": False},
 ]
 
 VIDEO_SPACE_CATALOG: List[Dict[str, Any]] = [
+    {"id": "Wan-AI/Wan2.1-T2V-1.3B", "name": "Wan 2.1 T2V 1.3B", "type": "space", "status": "running_zero", "task": "text_to_video"},
     {"id": "hugging-apps/SenseNova-Realita-V1.0", "name": "SenseNova-Realita V1.0", "type": "space", "status": "running_zero", "task": "talking_video_speech"},
-    {"id": "PaigVan/MiniMax-H3-Character-Swap-LoRA", "name": "MiniMax-H3 Character Swap LoRA", "type": "space", "status": "running_zero", "task": "character_swap"},
     {"id": "Doubiiu/ToonCrafter", "name": "ToonCrafter", "type": "space", "status": "running_zero", "task": "cartoon_video"},
     {"id": "multimodalart/Wan-2-2-First-Last-Frame", "name": "Wan 2 2 First Last Frame", "type": "space", "status": "running_zero", "task": "frame_transition"},
-    {"id": "KlingTeam/Live-Portrait", "name": "Live Portrait", "type": "space", "status": "paused", "task": "portrait_motion"},
     {"id": "xzio79888/Wan2.2-14B-Preview", "name": "Wan2.2 14B Preview", "type": "space", "status": "running_zero", "task": "image_to_video"},
-    {"id": "ehui-lab/Wan2.2-14B-Preview", "name": "Wan2.2 14B Preview (ehui-lab)", "type": "space", "status": "running_zero", "task": "image_to_video"},
-    {"id": "Rchoks/Wan2.2-14B-Preview", "name": "Wan2.2 14B Preview (Rchoks)", "type": "space", "status": "running_zero", "task": "image_to_video"},
-    {"id": "Simzy/Wan2.2-14B-Fast-Preview-Extend", "name": "Wan2.2 14B Fast Preview + Extend", "type": "space", "status": "running_zero", "task": "image_to_video"},
-    {"id": "hugging-apps/Loxi-Edit", "name": "Loxi-Edit", "type": "space", "status": "running_zero", "task": "video_edit"},
-    {"id": "vml12/H3-MiniMax-Studio-Pro", "name": "H3 - MiniMax Studio Pro", "type": "space", "status": "running_zero", "task": "video_audio"},
-    {"id": "fahim250/ZeeFlix-Cloud-Video-Converter", "name": "ZeeFlix Cloud Video Converter", "type": "space", "status": "running", "task": "video_convert"},
-    {"id": "ramu23/MiniMax-H3-I2V-R2V", "name": "MiniMax-H3 I2V / R2V", "type": "space", "status": "runtime_error", "task": "video_audio"},
-    {"id": "gkemp181/Fetch-Reinforcement-Learning-Project", "name": "Fetch-Reinforcement Learning Project", "type": "space", "status": "build_error", "task": "rl"},
-    {"id": "vinthony/SadTalker", "name": "SadTalker", "type": "space", "status": "build_error", "task": "talking_head"},
-    {"id": "Wan-AI/Wan2.1", "name": "Wan2.1", "type": "space", "status": "runtime_error", "task": "text_image_to_video"},
-    {"id": "zcxu-eric/MagicAnimate", "name": "MagicAnimate", "type": "space", "status": "runtime_error", "task": "motion_video"},
-    {"id": "Starboy9776/PornFlux-I2V", "name": "PornFlux I2V", "type": "space", "status": "running", "task": "nsfw_i2v"},
-    {"id": "OpenKing/Wan2.2-Video-Generation", "name": "Wan2.2 Video Generation", "type": "space", "status": "running", "task": "text_image_to_video"},
     {"id": "Upsampler/LTX-2.5", "name": "LTX 2.5", "type": "space", "status": "running_zero", "task": "video_audio"},
-    {"id": "SubZero-06/NSFW2Vid-Converter-Wizardry", "name": "NSFW2Vid Converter Wizardry", "type": "space", "status": "running", "task": "nsfw_i2v"},
-    {"id": "akshat2512/MiniMax-H3", "name": "MiniMax H3", "type": "space", "status": "running_zero", "task": "video_audio"},
     {"id": "kandinskylab/Kandinsky-6.0-Pro-Distill-5s", "name": "Kandinsky 6.0 Pro Distill 5s", "type": "space", "status": "running_zero", "task": "video_audio"},
     {"id": "wavespeed/Seedance-2.5-I2V", "name": "Seedance 2.5 (image to video)", "type": "space", "status": "running", "task": "image_to_video"},
-    {"id": "FANZ-AI-Studio-WAN2.2-I2V-LIGHTNING", "name": "FANZ AI Studio - WAN2.2 I2V LIGHTNING", "type": "space", "status": "running_zero", "task": "image_to_video"},
-    {"id": "amisima1/MiniMax-H3-Turbo-FlashGen", "name": "MiniMax H3 Turbo / FlashGen 4-Step / P-H3 Studio", "type": "space", "status": "running_zero", "task": "video_audio"},
-    {"id": "hamuz/ObsSplat", "name": "ObsSplat", "type": "space", "status": "running_zero", "task": "upscale_interpolate"},
-    {"id": "alexnasa/Wan2.2-Animate-Local", "name": "Wan2.2 Animate [Local]", "type": "space", "status": "running_zero", "task": "video_edit"},
+]", "type": "space", "status": "running_zero", "task": "video_edit"},
     {"id": "HikariDawn/CodecOPSD-H3-Image", "name": "CodecOPSD H3 Image", "type": "space", "status": "running_zero", "task": "image_gen"},
     {"id": "X-HighVoltage-X/MiniMax-H3-Pruned-Motion-Enhancer", "name": "MiniMax H3 Pruned + Motion Enhancer", "type": "space", "status": "running_zero", "task": "image_to_video"},
     {"id": "shaka556/LTX-2.3-10Eros-Image-to-Video", "name": "LTX 2.3 10Eros Image-to-Video", "type": "space", "status": "running_zero", "task": "image_to_video"},
@@ -319,7 +267,7 @@ async def chat(request: Request):
     errors: List[Dict[str, Any]] = []
     cf_ids = {m["id"] for m in CLOUDFLARE_MODEL_CATALOG}
 
-    async with httpx.AsyncClient(timeout=45.0) as client:
+    async with httpx.AsyncClient(timeout=18.0) as client:
         for provider in providers:
             headers = {
                 "Authorization": f"Bearer {provider['key']}",
@@ -437,7 +385,7 @@ async def generate_video(req: VideoRequest):
         "Content-Type": "application/json",
     }
 
-    async with httpx.AsyncClient(timeout=180.0) as client:
+    async with httpx.AsyncClient(timeout=75.0) as client:
         resp = await client.post(url, headers=headers, json=payload)
 
     if resp.status_code == 503:

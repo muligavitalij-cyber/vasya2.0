@@ -728,7 +728,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "vasya_ai_2_1_70_chats";
+    const STORAGE_KEY = "vasya_ai_2_5_1_chats";
     const DAILY_LIMIT = 250;
     const COSTS = { small: 1, medium: 3, large: 10 };
 
@@ -1771,6 +1771,17 @@
           }
         }
 
+        if (msg.role === "assistant" && msg.videoUrl) {
+          const vid = document.createElement("video");
+          vid.src = msg.videoUrl;
+          vid.controls = true;
+          vid.playsInline = true;
+          vid.style.maxWidth = "100%";
+          vid.style.borderRadius = "10px";
+          vid.style.marginTop = "8px";
+          bubble.appendChild(vid);
+        }
+
         if (msg.role === "assistant" && Array.isArray(msg.photos) && msg.photos.length > 0) {
           const photosWrap = document.createElement("div");
           photosWrap.className = "reply-photos";
@@ -1903,18 +1914,22 @@
           const videoModelId = isVideoModelSelected && !selectedCustomModel.includes("/")
             ? "Wan-AI/Wan2.1-T2V-1.3B"
             : (isVideoModelSelected ? selectedCustomModel : "Wan-AI/Wan2.1-T2V-1.3B");
+          const vController = new AbortController();
+          const vTimer = setTimeout(() => vController.abort(), 75000);
           const vRes = await fetch("/api/video", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            signal: vController.signal,
             body: JSON.stringify({
               prompt: text || "cinematic video",
               model: videoModelId
             })
-          });
+          }).finally(() => clearTimeout(vTimer));
           const vCt = vRes.headers.get("content-type") || "";
           if (vRes.ok && vCt.startsWith("video/")) {
             const vBlob = await vRes.blob();
             const vUrl = URL.createObjectURL(vBlob);
+            thinkingMsg.videoUrl = vUrl;
             thinkingMsg.text = `Відео готове (${videoModelId}): [Завантажити MP4](${vUrl})`;
             thinkingMsg.thoughts = `• Генерація відео через /api/video
 • Модель: ${videoModelId}`;
@@ -1933,9 +1948,12 @@
         }
 
         const chatModelToSend = (selectedCustomModel && !isVideoModelSelected) ? selectedCustomModel : null;
+        const cController = new AbortController();
+        const cTimer = setTimeout(() => cController.abort(), 45000);
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: cController.signal,
           body: JSON.stringify({
             message: text,
             model: chatModelToSend,
@@ -1949,7 +1967,7 @@
               content: m.text || ""
             }))
           })
-        });
+        }).finally(() => clearTimeout(cTimer));
         const rawText = await res.text();
         let data = {};
         try {

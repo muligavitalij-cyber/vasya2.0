@@ -364,11 +364,11 @@ async def tts_proxy():
 SPACE_ENDPOINTS: Dict[str, tuple[str, str]] = {
     "Ridinthatjawn/Wan_2.2_I2V_14B_Custom_Lora": (
         "https://ridinthatjawn-wan-2-2-i2v-14b-custom-lora.hf.space",
-        "lambda",
+        "generate_video",
     ),
     "Wan-AI/Wan2.1-T2V-1.3B": (
         "https://ridinthatjawn-wan-2-2-i2v-14b-custom-lora.hf.space",
-        "lambda",
+        "generate_video",
     ),
 }
 

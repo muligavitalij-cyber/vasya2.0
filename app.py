@@ -53,6 +53,7 @@ VIDEO_SPACE_CATALOG: List[Dict[str, Any]] = [
     {"id": "shaka556/LTX-2.3-10Eros-Image-to-Video", "name": "LTX 2.3 10Eros Image-to-Video", "type": "space", "status": "running_zero", "task": "image_to_video"},
     {"id": "gabrielpor/pi-H3-MysticXXX-MMH3-V5", "name": "pi-H3 MysticXXX_MMH3-V5", "type": "space", "status": "running_zero", "task": "video_gen"},
     {"id": "cxrmoon/H3-Ref2VA", "name": "H3 Ref2VA", "type": "space", "status": "running_zero", "task": "video_audio"},
+    {"id": "Simzy/Wan_2.2_I2V_14B_Custom_Lora", "name": "Wan 2.2 I2V 14B Custom Lora", "type": "space", "status": "running_zero", "task": "image_to_video"},
 ]
 
 
@@ -358,7 +359,16 @@ async def tts_proxy():
     return JSONResponse(status_code=501, content={"error": "Server TTS not configured"})
 
 
-SPACE_ENDPOINTS: Dict[str, tuple[str, str]] = {}
+SPACE_ENDPOINTS: Dict[str, tuple[str, str]] = {
+    "Wan-AI/Wan2.1-T2V-1.3B": (
+        "https://simzy-wan-2-2-i2v-14b-custom-lora.hf.space",
+        "predict",
+    ),
+    "Simzy/Wan_2.2_I2V_14B_Custom_Lora": (
+        "https://simzy-wan-2-2-i2v-14b-custom-lora.hf.space",
+        "predict",
+    ),
+}
 
 
 def _space_base_url(model: str) -> Optional[str]:

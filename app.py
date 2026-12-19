@@ -4,10 +4,11 @@ from typing import Any, Dict, List, Optional
 import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, StreamingResponse
+from pathlib import Path
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-app = FastAPI(title="Vasya Backend Proxy", version="2.6.0")
+app = FastAPI(title="Vasya Backend Proxy", version="2.5.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -165,10 +166,10 @@ def _collect_cohere_keys() -> List[str]:
 def build_providers() -> List[Dict[str, str]]:
     providers: List[Dict[str, str]] = []
 
-    cf_model = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
-    cohere_model = "command-a-03-2025"
-    openrouter_model = "openrouter/free"
-    nvidia_model = "meta/llama-3.3-70b-instruct"
+    cf_model = os.getenv("CLOUDFLARE_MODEL", "@cf/meta/llama-3.3-70b-instruct-fp8-fast").strip()
+    cohere_model = os.getenv("COHERE_MODEL", "command-a-03-2025").strip()
+    openrouter_model = os.getenv("OPENROUTER_MODEL", "openrouter/free").strip()
+    nvidia_model = os.getenv("NVIDIA_MODEL", "meta/llama-3.3-70b-instruct").strip()
 
     raw_cf = os.getenv("CLOUDFLARE_ACCOUNTS", "").strip()
     if raw_cf:
@@ -182,7 +183,7 @@ def build_providers() -> List[Dict[str, str]]:
                     "name": f"cloudflare_{idx}",
                     "url": f"https://api.cloudflare.com/client/v4/accounts/{acc_id}/ai/v1/chat/completions",
                     "key": token,
-                    "model": cf_model,
+                    "model": os.getenv(f"CLOUDFLARE_MODEL_{idx}", cf_model).strip(),
                 })
     elif os.getenv("CLOUDFLARE_ACCOUNT_ID") and os.getenv("CLOUDFLARE_API_TOKEN"):
         providers.append({
@@ -197,7 +198,7 @@ def build_providers() -> List[Dict[str, str]]:
             "name": f"cohere_{idx}",
             "url": "https://api.cohere.ai/compatibility/v1/chat/completions",
             "key": key,
-            "model": cohere_model,
+            "model": os.getenv(f"COHERE_MODEL_{idx}", cohere_model).strip(),
         })
 
     openrouter_key = os.getenv("OPENROUTER_API_KEY", "").strip()
@@ -221,6 +222,12 @@ def build_providers() -> List[Dict[str, str]]:
     return providers
 
 
+@app.get("/")
+async def index():
+    html_path = Path(__file__).resolve().parent / "index.html"
+    return FileResponse(html_path, media_type="text/html")
+
+
 @app.get("/health")
 async def health() -> Dict[str, Any]:
     providers = build_providers()
@@ -230,7 +237,7 @@ async def health() -> Dict[str, Any]:
         "providers": [p["name"] for p in providers],
         "models": {p["name"]: p["model"] for p in providers},
         "video_configured": bool(os.getenv("HF_TOKEN", "").strip()),
-        "video_model": "Wan-AI/Wan2.1-T2V-1.3B",
+        "video_model": (os.getenv("HF_VIDEO_MODEL") or "Wan-AI/Wan2.1-T2V-1.3B").strip(),
         "cloudflare_catalog_count": len(CLOUDFLARE_MODEL_CATALOG),
         "video_catalog_count": len(VIDEO_SPACE_CATALOG),
         "total_catalog_count": len(CLOUDFLARE_MODEL_CATALOG) + len(VIDEO_SPACE_CATALOG),
@@ -255,7 +262,44 @@ async def list_models(task: Optional[str] = None) -> Dict[str, Any]:
 
 
 @app.post("/api/chat")
-async def chat(req: ChatRequest):
+async def chat(request: Request):
+    try:
+        raw = await request.json()
+    except Exception:
+        raw = {}
+
+    messages_raw = raw.get("messages")
+    if not isinstance(messages_raw, list) or not messages_raw:
+        messages_raw = []
+        history_raw = raw.get("history")
+        if isinstance(history_raw, list):
+            for item in history_raw:
+                if isinstance(item, dict) and item.get("role"):
+                    messages_raw.append({
+                        "role": item["role"],
+                        "content": item.get("content", ""),
+                    })
+        msg_text = str(raw.get("message") or "").strip()
+        img_data = raw.get("image")
+        if img_data and msg_text:
+            user_content: Any = [
+                {"type": "text", "text": msg_text},
+                {"type": "image_url", "image_url": {"url": img_data}},
+            ]
+        elif img_data:
+            user_content = [{"type": "image_url", "image_url": {"url": img_data}}]
+        else:
+            user_content = msg_text
+        if msg_text or img_data:
+            messages_raw.append({"role": "user", "content": user_content})
+
+    req = ChatRequest(
+        messages=[ChatMessage(role=m.get("role", "user"), content=m.get("content", "")) for m in messages_raw],
+        model=raw.get("model"),
+        temperature=raw.get("temperature", 0.7),
+        max_tokens=raw.get("max_tokens", 1024),
+        stream=False,
+    )
     providers = build_providers()
     if not providers:
         raise HTTPException(status_code=503, detail="No AI providers configured")
@@ -319,7 +363,7 @@ async def generate_video(req: VideoRequest):
     if not hf_token:
         raise HTTPException(status_code=503, detail="HF_TOKEN is not configured")
 
-    model = (req.model or "Wan-AI/Wan2.1-T2V-1.3B").strip()
+    model = (req.model or os.getenv("HF_VIDEO_MODEL") or "Wan-AI/Wan2.1-T2V-1.3B").strip()
     url = f"https://router.huggingface.co/hf-inference/models/{model}"
 
     parameters: Dict[str, Any] = {}

@@ -418,7 +418,7 @@ async def generate_video(req: VideoRequest):
 
     default_neg = (
         req.negative_prompt
-        or "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 风格, 作品, 画作, 画面, 静止, 整体发灰, 最差质量, 低质量, JPEG压缩残留, 丑陋的, 残缺的, 多余的手指, 画得不好的手部, 画得不好的脸部, 畸形的, 毁容的, 形态畸形的肢体, 手指融合, 静止不动的画面, 杂乱的背景, 三条腿, 背景人很多, 倒着走"
+        or "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 风格, 作品, 画作, 画面, 静止, 整体发灰, 最差质量, 低质量, JPEG压缩残留, 丑陋的, 残缺的, 多余的手指, 画得不好的手部, 画得不好的脸部, 畸形的, 毁容的, 形态畸形的肢体, 手指融合, 静止不动的画面, 杂乱的背景, 三条腿, 背景人很多, 倒着走, person, people, human, woman, man, flying, jumping, swimwear, underwear"
     )
     steps_val = req.num_inference_steps if req.num_inference_steps is not None else 6
     guidance_val = req.guidance_scale if req.guidance_scale is not None else 1.0
@@ -462,7 +462,12 @@ async def generate_video(req: VideoRequest):
         1.0,                                              # 35: my4_hs
         "(None)",                                         # 36: my4_low
         1.0,                                              # 37: my4_ls
-        True,                                             # 38: video_component
+        "Hello!!",                                        # 38: my5_repo
+        "(None)",                                         # 39: my5_high
+        1.0,                                              # 40: my5_hs
+        "(None)",                                         # 41: my5_low
+        1.0,                                              # 42: my5_ls
+        True,                                             # 43: video_component
     ]
     payload = {"data": data_items}
 

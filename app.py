@@ -1,14 +1,16 @@
+import base64
+import json
 import os
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from pathlib import Path
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-app = FastAPI(title="Vasya Backend Proxy", version="2.5.1")
+app = FastAPI(title="Vasya Backend Proxy", version="2.5.2")
 
 app.add_middleware(
     CORSMiddleware,
@@ -373,13 +375,6 @@ SPACE_ENDPOINTS: Dict[str, tuple[str, str]] = {
 }
 
 
-def _space_base_url(model: str) -> Optional[str]:
-    entry = SPACE_ENDPOINTS.get(model)
-    if entry:
-        return entry[0]
-    return None
-
-
 def _extract_video_url(data: Any) -> Optional[str]:
     if isinstance(data, str) and data.startswith(("http://", "https://")):
         return data
@@ -398,10 +393,8 @@ def _extract_video_url(data: Any) -> Optional[str]:
 
 @app.post("/api/video")
 async def generate_video(req: VideoRequest):
-    import json
-
     hf_token = os.getenv("HF_TOKEN", "").strip()
-    model = (req.model or os.getenv("HF_VIDEO_MODEL") or "Wan-AI/Wan2.1-T2V-1.3B").strip()
+    model = (req.model or os.getenv("HF_VIDEO_MODEL") or "Ridinthatjawn/Wan_2.2_I2V_14B_Custom_Lora").strip()
     endpoint = SPACE_ENDPOINTS.get(model)
     if not endpoint:
         raise HTTPException(
@@ -422,17 +415,7 @@ async def generate_video(req: VideoRequest):
         f"{base_url}/gradio_api/call/{api_name}",
         f"{base_url}/call/{api_name}",
     ]
-    def _to_gradio_file(img_val: Optional[str]) -> Optional[Dict[str, Any]]:
-        if not img_val:
-            return None
-        val = img_val.strip()
-        if not val:
-            return None
-        if val.startswith(("http://", "https://")):
-            return {"path": val, "url": val, "meta": {"_type": "gradio.FileData"}}
-        return {"path": val, "url": val, "meta": {"_type": "gradio.FileData"}}
 
-    input_img = _to_gradio_file(req.image)
     default_neg = (
         req.negative_prompt
         or "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 风格, 作品, 画作, 画面, 静止, 整体发灰, 最差质量, 低质量, JPEG压缩残留, 丑陋的, 残缺的, 多余的手指, 画得不好的手部, 画得不好的脸部, 畸形的, 毁容的, 形态畸形的肢体, 手指融合, 静止不动的画面, 杂乱的背景, 三条腿, 背景人很多, 倒着走"
@@ -440,9 +423,8 @@ async def generate_video(req: VideoRequest):
     steps_val = req.num_inference_steps if req.num_inference_steps is not None else 6
     guidance_val = req.guidance_scale if req.guidance_scale is not None else 1.0
 
-    # Exact 39-arg signature of generate_video for Ridinthatjawn/Wan_2.2_I2V_14B_Custom_Lora
     data_items: List[Any] = [
-        input_img,                                        # 0: input_image
+        None,                                             # 0: input_image
         None,                                             # 1: last_image
         req.prompt,                                       # 2: prompt
         steps_val,                                        # 3: steps
@@ -485,10 +467,10 @@ async def generate_video(req: VideoRequest):
     payload = {"data": data_items}
 
     async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, read=120.0)) as client:
-        if req.image and req.image.strip().startswith("data:image/"):
-            import base64
+        img_raw = (req.image or "").strip()
+        if img_raw.startswith("data:image/"):
             try:
-                header, b64_data = req.image.strip().split(",", 1)
+                header, b64_data = img_raw.split(",", 1)
                 ext = "png"
                 if "jpeg" in header or "jpg" in header:
                     ext = "jpg"
@@ -501,6 +483,7 @@ async def generate_video(req: VideoRequest):
                     headers=up_headers,
                     files={"files": (f"input.{ext}", img_bytes, f"image/{ext}")},
                 )
+                print(f"[video] upload status={up_resp.status_code} body={up_resp.text[:300]}")
                 if up_resp.status_code < 400:
                     uploaded_paths = up_resp.json()
                     if isinstance(uploaded_paths, list) and uploaded_paths:
@@ -510,14 +493,22 @@ async def generate_video(req: VideoRequest):
                             "url": f"{base_url}/gradio_api/file={up_path}",
                             "meta": {"_type": "gradio.FileData"},
                         }
-            except Exception:
-                pass
+            except Exception as exc:
+                print(f"[video] upload exception: {exc}")
+        elif img_raw.startswith(("http://", "https://")):
+            payload["data"][0] = {
+                "path": img_raw,
+                "url": img_raw,
+                "meta": {"_type": "gradio.FileData"},
+            }
+
         start_resp = None
         submit_url = candidate_urls[0]
         for cand in candidate_urls:
             submit_url = cand
             resp = await client.post(cand, headers=headers, json=payload)
             start_resp = resp
+            print(f"[video] submit url={cand} status={resp.status_code} body={resp.text[:300]}")
             if resp.status_code < 400:
                 break
             if resp.status_code != 404:
@@ -546,6 +537,7 @@ async def generate_video(req: VideoRequest):
         async with client.stream("GET", stream_url, headers=stream_headers) as stream_resp:
             if stream_resp.status_code >= 400:
                 body = (await stream_resp.aread()).decode("utf-8", errors="ignore")
+                print(f"[video] stream error status={stream_resp.status_code} body={body[:500]}")
                 raise HTTPException(status_code=stream_resp.status_code, detail=body[:500])
 
             async for line in stream_resp.aiter_lines():
@@ -554,6 +546,7 @@ async def generate_video(req: VideoRequest):
                 elif line.startswith("data:"):
                     raw_data = line.removeprefix("data:").strip()
                     if current_event == "error":
+                        print(f"[video] gradio error event_id={event_id} raw={raw_data[:1000]}")
                         raise HTTPException(
                             status_code=502,
                             detail={"error": "Gradio Space error", "detail": raw_data[:500]},

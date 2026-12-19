@@ -1372,7 +1372,7 @@
       // Фото
       { id: "flux-2-klein-9b", name: "FLUX.2 Klein 9B", provider: "Cloudflare", category: "photo", task: "text_to_image", kind: "image" },
       { id: "flux-2-klein-4b", name: "FLUX.2 Klein 4B", provider: "Cloudflare", category: "photo", task: "text_to_image", kind: "image" },
-      { id: "vasia-image-1.0", name: "Vasia image 1.0", provider: "Vasia", category: "photo", task: "image_generation", kind: "image", local: true },
+      { id: "vasia-image-1.0", name: "vasia.image", provider: "Vasia", category: "photo", task: "image_generation", kind: "image", local: true },
       { id: "flux-2-dev", name: "FLUX.2 Dev", provider: "Cloudflare", category: "photo", task: "text_to_image", kind: "image" },
       { id: "HikariDawn/CodecOPSD-H3-Image", name: "CodecOPSD H3 Image", provider: "HF Space", category: "photo", task: "image_gen", kind: "video" },
       // Відео
@@ -1918,19 +1918,19 @@
           let mod = null;
           let importErr = "";
           try {
-            mod = await import("./vasia-image.js?v=1");
+            mod = await import("./vasia.image.js?v=1");
           } catch (err) {
             importErr = (err && err.message) ? err.message : String(err);
           }
           if (mod && typeof mod.renderVasiaImagePngDataUrl === "function") {
             const out = await mod.renderVasiaImagePngDataUrl(text || "сонячний день, пагорби, ставок", 1024, 768);
-            thinkingMsg.text = `Намальовано локально (**Vasia image 1.0**). Можна одразу передати в Wan 2.2.`;
-            thinkingMsg.photos = [{ image_url: out.dataUrl, alt: text || "Vasia image 1.0" }];
+            thinkingMsg.text = `Намальовано локально (**vasia.image**). Можна одразу передати в Wan 2.2.`;
+            thinkingMsg.photos = [{ image_url: out.dataUrl, alt: text || "vasia.image" }];
             thinkingMsg.thoughts = "• Локальний рендер SVG -> Canvas -> PNG\n• Без сервера та лімітів";
           } else {
-            thinkingMsg.text = `Не вдалося завантажити \`./vasia-image.js\`: ${importErr || "експорт renderVasiaImagePngDataUrl не знайдено"}.`;
+            thinkingMsg.text = `Не вдалося завантажити \`./vasia.image.js\`: ${importErr || "експорт renderVasiaImagePngDataUrl не знайдено"}.`;
             thinkingMsg.photos = [];
-            thinkingMsg.thoughts = `• Помилка імпорту ./vasia-image.js\n• ${importErr || "missing export"}`;
+            thinkingMsg.thoughts = `• Помилка імпорту ./vasia.image.js\n• ${importErr || "missing export"}`;
           }
           saveState();
           renderAll();

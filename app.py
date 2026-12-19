@@ -422,13 +422,96 @@ async def generate_video(req: VideoRequest):
         f"{base_url}/gradio_api/call/{api_name}",
         f"{base_url}/call/{api_name}",
     ]
-    data_items: List[Any] = []
-    if req.image:
-        data_items.append({"url": req.image} if req.image.startswith(("http://", "https://")) else req.image)
-    data_items.append(req.prompt)
+    def _to_gradio_file(img_val: Optional[str]) -> Optional[Dict[str, Any]]:
+        if not img_val:
+            return None
+        val = img_val.strip()
+        if not val:
+            return None
+        if val.startswith(("http://", "https://")):
+            return {"path": val, "url": val, "meta": {"_type": "gradio.FileData"}}
+        return {"path": val, "url": val, "meta": {"_type": "gradio.FileData"}}
+
+    input_img = _to_gradio_file(req.image)
+    default_neg = (
+        req.negative_prompt
+        or "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 风格, 作品, 画作, 画面, 静止, 整体发灰, 最差质量, 低质量, JPEG压缩残留, 丑陋的, 残缺的, 多余的手指, 画得不好的手部, 画得不好的脸部, 畸形的, 毁容的, 形态畸形的肢体, 手指融合, 静止不动的画面, 杂乱的背景, 三条腿, 背景人很多, 倒着走"
+    )
+    steps_val = req.num_inference_steps if req.num_inference_steps is not None else 6
+    guidance_val = req.guidance_scale if req.guidance_scale is not None else 1.0
+
+    # Exact 39-arg signature of generate_video for Ridinthatjawn/Wan_2.2_I2V_14B_Custom_Lora
+    data_items: List[Any] = [
+        input_img,                                        # 0: input_image
+        None,                                             # 1: last_image
+        req.prompt,                                       # 2: prompt
+        steps_val,                                        # 3: steps
+        default_neg,                                      # 4: negative_prompt
+        3.5,                                              # 5: duration_seconds
+        guidance_val,                                     # 6: guidance_scale
+        1.0,                                              # 7: guidance_scale_2
+        42,                                               # 8: seed
+        True,                                             # 9: randomize_seed
+        6,                                                # 10: quality
+        "UniPCMultistep",                                 # 11: scheduler
+        3.0,                                              # 12: flow_shift
+        "16",                                             # 13: frame_multiplier
+        True,                                             # 14: safe_mode
+        "Built-in Lightning · 6 steps (balanced)",        # 15: speed_preset
+        1.0,                                              # 16: speed_high_scale
+        1.0,                                              # 17: speed_low_scale
+        "Hello!!",                                        # 18: my1_repo
+        "(None)",                                         # 19: my1_high
+        1.0,                                              # 20: my1_hs
+        "(None)",                                         # 21: my1_low
+        1.0,                                              # 22: my1_ls
+        "Hello!!",                                        # 23: my2_repo
+        "(None)",                                         # 24: my2_high
+        1.0,                                              # 25: my2_hs
+        "(None)",                                         # 26: my2_low
+        1.0,                                              # 27: my2_ls
+        "Hello!!",                                        # 28: my3_repo
+        "(None)",                                         # 29: my3_high
+        1.0,                                              # 30: my3_hs
+        "(None)",                                         # 31: my3_low
+        1.0,                                              # 32: my3_ls
+        "Hello!!",                                        # 33: my4_repo
+        "(None)",                                         # 34: my4_high
+        1.0,                                              # 35: my4_hs
+        "(None)",                                         # 36: my4_low
+        1.0,                                              # 37: my4_ls
+        True,                                             # 38: video_component
+    ]
     payload = {"data": data_items}
 
     async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, read=120.0)) as client:
+        if req.image and req.image.strip().startswith("data:image/"):
+            import base64
+            try:
+                header, b64_data = req.image.strip().split(",", 1)
+                ext = "png"
+                if "jpeg" in header or "jpg" in header:
+                    ext = "jpg"
+                elif "webp" in header:
+                    ext = "webp"
+                img_bytes = base64.b64decode(b64_data)
+                up_headers = {"Authorization": f"Bearer {hf_token}"} if hf_token else {}
+                up_resp = await client.post(
+                    f"{base_url}/gradio_api/upload",
+                    headers=up_headers,
+                    files={"files": (f"input.{ext}", img_bytes, f"image/{ext}")},
+                )
+                if up_resp.status_code < 400:
+                    uploaded_paths = up_resp.json()
+                    if isinstance(uploaded_paths, list) and uploaded_paths:
+                        up_path = uploaded_paths[0]
+                        payload["data"][0] = {
+                            "path": up_path,
+                            "url": f"{base_url}/gradio_api/file={up_path}",
+                            "meta": {"_type": "gradio.FileData"},
+                        }
+            except Exception:
+                pass
         start_resp = None
         submit_url = candidate_urls[0]
         for cand in candidate_urls:

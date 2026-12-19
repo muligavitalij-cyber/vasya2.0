@@ -48,7 +48,6 @@ VIDEO_SPACE_CATALOG: List[Dict[str, Any]] = [
     {"id": "Upsampler/LTX-2.5", "name": "LTX 2.5", "type": "space", "status": "running_zero", "task": "video_audio"},
     {"id": "kandinskylab/Kandinsky-6.0-Pro-Distill-5s", "name": "Kandinsky 6.0 Pro Distill 5s", "type": "space", "status": "running_zero", "task": "video_audio"},
     {"id": "wavespeed/Seedance-2.5-I2V", "name": "Seedance 2.5 (image to video)", "type": "space", "status": "running", "task": "image_to_video"},
-]", "type": "space", "status": "running_zero", "task": "video_edit"},
     {"id": "HikariDawn/CodecOPSD-H3-Image", "name": "CodecOPSD H3 Image", "type": "space", "status": "running_zero", "task": "image_gen"},
     {"id": "X-HighVoltage-X/MiniMax-H3-Pruned-Motion-Enhancer", "name": "MiniMax H3 Pruned + Motion Enhancer", "type": "space", "status": "running_zero", "task": "image_to_video"},
     {"id": "shaka556/LTX-2.3-10Eros-Image-to-Video", "name": "LTX 2.3 10Eros Image-to-Video", "type": "space", "status": "running_zero", "task": "image_to_video"},
@@ -397,7 +396,11 @@ async def generate_video(req: VideoRequest):
     if resp.status_code >= 400:
         raise HTTPException(
             status_code=resp.status_code,
-            detail={"error": "Hugging Face video request failed", "detail": resp.text[:500]},
+            detail={
+                "error": f"Hugging Face video request failed (HTTP {resp.status_code})",
+                "model": model,
+                "detail": resp.text[:500],
+            },
         )
 
     content_type = resp.headers.get("content-type", "video/mp4")

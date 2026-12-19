@@ -437,7 +437,7 @@ async def generate_video(req: VideoRequest):
         req.prompt,                                       # 2: prompt
         steps_val,                                        # 3: steps
         default_neg,                                      # 4: negative_prompt
-        1.0,                                              # 5: duration_seconds
+        4.0,                                              # 5: duration_seconds
         guidance_val,                                     # 6: guidance_scale
         1.0,                                              # 7: guidance_scale_2
         42,                                               # 8: seed

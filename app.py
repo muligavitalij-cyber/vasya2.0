@@ -175,6 +175,14 @@ async def index():
     return FileResponse(html_path, media_type="text/html")
 
 
+@app.get("/vasia.image.js")
+async def vasia_image_module():
+    js_path = Path(__file__).resolve().parent / "vasia.image.js"
+    if not js_path.exists():
+        raise HTTPException(status_code=404, detail="vasia.image.js not found")
+    return FileResponse(js_path, media_type="application/javascript; charset=utf-8")
+
+
 @app.get("/health")
 async def health() -> Dict[str, Any]:
     providers = build_providers()

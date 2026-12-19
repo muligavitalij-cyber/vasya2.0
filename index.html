@@ -1907,7 +1907,7 @@
 
       const chosenModelObj = catalogModels.find((m) => m.id === selectedCustomModel);
       const isVideoModelSelected = chosenModelObj && classifyModelCategory(chosenModelObj) === "video";
-      const isVideoPrompt = !imageToSend && /(створи відео|згенеруй відео|відео як|відео де|create video|generate video)/i.test(text);
+      const isVideoPrompt = /(створи відео|згенеруй відео|відео як|відео де|create video|generate video)/i.test(text);
 
       try {
         if (isVideoModelSelected || isVideoPrompt) {
@@ -1922,7 +1922,8 @@
             signal: vController.signal,
             body: JSON.stringify({
               prompt: text || "cinematic video",
-              model: videoModelId
+              model: videoModelId,
+              image: imageToSend || null
             })
           }).finally(() => clearTimeout(vTimer));
           const vCt = vRes.headers.get("content-type") || "";

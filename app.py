@@ -188,7 +188,8 @@ async def health() -> Dict[str, Any]:
         "providers_count": len(providers),
         "providers": [p["name"] for p in providers],
         "models": {p["name"]: p["model"] for p in providers},
-        "video_configured": bool(os.getenv("HF_TOKEN", "").strip()),
+        "video_configured": bool(os.getenv("HF_TOKEN", "").strip() or os.getenv("VIDEO_API_URL", "").strip()),
+        "external_video_api_configured": bool(os.getenv("VIDEO_API_URL", "").strip()),
         "video_model": (os.getenv("HF_VIDEO_MODEL") or "Wan-AI/Wan2.1-T2V-1.3B").strip(),
         "cloudflare_catalog_count": len(CLOUDFLARE_MODEL_CATALOG),
         "video_catalog_count": len(VIDEO_SPACE_CATALOG),
@@ -434,6 +435,76 @@ def _parse_gradio_error(raw_data: str) -> str:
     return cleaned[:300]
 
 
+async def _try_external_video_api(
+    client: httpx.AsyncClient,
+    req: VideoRequest,
+    duration_val: float,
+    fps_val: Optional[int],
+) -> Optional[StreamingResponse | JSONResponse]:
+    api_url = (os.getenv("VIDEO_API_URL") or "").strip()
+    if not api_url:
+        return None
+    api_key = (os.getenv("VIDEO_API_KEY") or "").strip()
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+
+    payload = {
+        "prompt": req.prompt,
+        "model": req.model,
+        "image": req.image,
+        "negative_prompt": req.negative_prompt,
+        "num_inference_steps": req.num_inference_steps,
+        "guidance_scale": req.guidance_scale,
+        "duration_seconds": duration_val,
+        "frame_multiplier": 16,
+        "fps": fps_val,
+    }
+    try:
+        resp = await client.post(api_url, headers=headers, json=payload)
+    except httpx.HTTPError as exc:
+        print(f"[video] external VIDEO_API_URL error: {exc}")
+        return None
+
+    if resp.status_code >= 400:
+        print(f"[video] external VIDEO_API_URL status={resp.status_code} body={resp.text[:300]}")
+        return None
+
+    ctype = resp.headers.get("content-type", "")
+    resp_headers = {
+        "X-Video-Model": req.model or "external-video-api",
+        "X-Video-Duration-Seconds": str(duration_val),
+        "X-Video-Frame-Multiplier": "16",
+    }
+    if fps_val:
+        resp_headers["X-Video-Fps"] = str(fps_val)
+
+    if ctype.startswith("video/"):
+        return StreamingResponse(iter([resp.content]), media_type=ctype, headers=resp_headers)
+
+    try:
+        data = resp.json()
+    except Exception:
+        return None
+
+    video_url = _extract_video_url(data)
+    if video_url:
+        try:
+            vid_resp = await client.get(video_url)
+            if vid_resp.status_code < 400:
+                v_ctype = vid_resp.headers.get("content-type", "video/mp4")
+                return StreamingResponse(
+                    iter([vid_resp.content]),
+                    media_type=v_ctype if v_ctype.startswith("video/") else "video/mp4",
+                    headers=resp_headers,
+                )
+        except httpx.HTTPError:
+            pass
+        return JSONResponse(content={"model": req.model or "external-video-api", "video_url": video_url}, headers=resp_headers)
+
+    return JSONResponse(content={"model": req.model or "external-video-api", "result": data}, headers=resp_headers)
+
+
 @app.post("/api/video")
 async def generate_video(req: VideoRequest):
     hf_token = os.getenv("HF_TOKEN", "").strip()
@@ -452,13 +523,17 @@ async def generate_video(req: VideoRequest):
     )
     steps_val = req.num_inference_steps if req.num_inference_steps is not None else 4
     guidance_val = req.guidance_scale if req.guidance_scale is not None else 1.0
-    duration_val = max(4.0, min(30.0, float(req.duration_seconds if req.duration_seconds is not None else 10.0)))
+    duration_val = max(5.0, min(30.0, float(req.duration_seconds if req.duration_seconds is not None else 10.0)))
     fps_val = int(req.fps) if req.fps else None
 
     errors: List[Dict[str, Any]] = []
     img_raw = (req.image or "").strip()
 
     async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, read=120.0)) as client:
+        ext_resp = await _try_external_video_api(client, req, duration_val, fps_val)
+        if ext_resp is not None:
+            return ext_resp
+
         for model in candidates:
             endpoint = SPACE_ENDPOINTS.get(model)
             if not endpoint:

@@ -556,11 +556,15 @@
     }
     .models-tabs {
       display: flex;
+      align-items: center;
       gap: 6px;
       padding: 10px 12px;
+      min-height: 54px;
       overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
       border-bottom: 1px solid #e5e7eb;
       background: #ffffff;
+      flex-shrink: 0;
     }
     .models-tab {
       background: #f3f4f6;
@@ -1343,31 +1347,33 @@
       setSidebarOpen(false);
     });
 
+    const BLOCKED_CHAT_MODEL_RE = /(smart-turn|whisper|aura-|nova-|bge-|embedding|resnet|distilbert|indictrans|m2m100|flux(?!-2)|lucid-origin|phoenix-1\.0|moondream)/i;
+
     const FALLBACK_MODELS = [
       // Код
       { id: "qwen2.5-coder-32b-instruct", name: "Qwen 2.5 Coder 32B Instruct", provider: "Cloudflare", category: "code", task: "code", kind: "chat" },
       { id: "deepseek-v4.1-flash-1214", name: "DeepSeek V4.1 Flash 1214", provider: "Cloudflare", category: "code", task: "code", kind: "chat" },
+      { id: "deepseek-v4.1-flash-1017", name: "DeepSeek V4.1 Flash 1017", provider: "Cloudflare", category: "code", task: "code", kind: "chat" },
       { id: "gpt-oss-120b", name: "GPT-OSS 120B", provider: "Cloudflare", category: "code", task: "code", kind: "chat" },
+      { id: "gpt-oss-20b", name: "GPT-OSS 20B", provider: "Cloudflare", category: "code", task: "code", kind: "chat" },
       // Текст
       { id: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", name: "Llama 3.3 70B Instruct FP8", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
       { id: "command-a-03-2025", name: "Command A 03-2025", provider: "Cohere", category: "text", task: "text_generation", kind: "chat" },
       { id: "openrouter/free", name: "OpenRouter Free", provider: "OpenRouter", category: "text", task: "text_generation", kind: "chat" },
       { id: "meta/llama-3.3-70b-instruct", name: "Llama 3.3 70B Instruct", provider: "NVIDIA NIM", category: "text", task: "text_generation", kind: "chat" },
-      { id: "clef-omni", name: "Clef Omni", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
-      { id: "clef-flash", name: "Clef Flash", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
       { id: "qwen3.8-27b", name: "Qwen 3.8 27B", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
       { id: "glm-5.3", name: "GLM 5.3", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
+      { id: "glm-4.7-flash", name: "GLM 4.7 Flash", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
       { id: "gemma-4-26b-a4b-it", name: "Gemma 4 26B A4B IT", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
       { id: "llama-4-scout-17b-16e-instruct", name: "Llama 4 Scout 17B 16E", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
       { id: "mistral-small-3.1-24b-instruct", name: "Mistral Small 3.1 24B", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
+      { id: "clef-omni", name: "Clef Omni", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
+      { id: "clef-flash", name: "Clef Flash", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
       // Фото
       { id: "flux-2-klein-9b", name: "FLUX.2 Klein 9B", provider: "Cloudflare", category: "photo", task: "text_to_image", kind: "image" },
       { id: "flux-2-klein-4b", name: "FLUX.2 Klein 4B", provider: "Cloudflare", category: "photo", task: "text_to_image", kind: "image" },
       { id: "flux-2-dev", name: "FLUX.2 Dev", provider: "Cloudflare", category: "photo", task: "text_to_image", kind: "image" },
-      { id: "lucid-origin", name: "Lucid Origin", provider: "Leonardo / CF", category: "photo", task: "text_to_image", kind: "image" },
-      { id: "phoenix-1.0", name: "Phoenix 1.0", provider: "Leonardo / CF", category: "photo", task: "text_to_image", kind: "image" },
       { id: "HikariDawn/CodecOPSD-H3-Image", name: "CodecOPSD H3 Image", provider: "HF Space", category: "photo", task: "image_gen", kind: "video" },
-      { id: "moondream3.1-9B-A2B", name: "Moondream 3.1 9B A2B", provider: "Cloudflare", category: "photo", task: "image_to_text", kind: "chat" },
       // Відео
       { id: "Wan-AI/Wan2.1-T2V-1.3B", name: "Wan 2.1 T2V 1.3B", provider: "Hugging Face", category: "video", task: "text_to_video", kind: "video" },
       { id: "hugging-apps/SenseNova-Realita-V1.0", name: "SenseNova-Realita V1.0", provider: "HF Space", category: "video", task: "talking_video_speech", kind: "video" },
@@ -1418,7 +1424,13 @@
       }
     }
 
-    if (state.mode && !["auto", "study", "fast", "smart", "pro"].includes(state.mode)) {
+    const staleModel = state.selectedModel || (["auto", "study", "fast", "smart", "pro"].includes(state.mode) ? null : state.mode);
+    if (staleModel && (BLOCKED_CHAT_MODEL_RE.test(staleModel) || staleModel.includes("/"))) {
+      state.selectedModel = null;
+      state.mode = "auto";
+      modelSelect.value = "auto";
+      saveState();
+    } else if (state.mode && !["auto", "study", "fast", "smart", "pro"].includes(state.mode)) {
       ensureModelOptionInSelect(state.mode, state.mode);
       modelSelect.value = state.mode;
     }
@@ -1505,6 +1517,7 @@
 
         const addItem = (item) => {
           if (!item || !item.id || seen.has(item.id)) return;
+          if (BLOCKED_CHAT_MODEL_RE.test(item.id)) return;
           seen.add(item.id);
           merged.push({
             id: item.id,
@@ -1881,13 +1894,51 @@
       const effectiveMode = resolveEffectiveMode(modelSelect.value, text, Boolean(imageToSend));
       const selectedLang = getSelectedLanguage();
 
+      const chosenModelObj = catalogModels.find((m) => m.id === selectedCustomModel);
+      const isVideoModelSelected = chosenModelObj && classifyModelCategory(chosenModelObj) === "video";
+      const isVideoPrompt = !imageToSend && /(створи відео|згенеруй відео|відео як|відео де|create video|generate video)/i.test(text);
+
       try {
+        if (isVideoModelSelected || isVideoPrompt) {
+          const videoModelId = isVideoModelSelected && !selectedCustomModel.includes("/")
+            ? "Wan-AI/Wan2.1-T2V-1.3B"
+            : (isVideoModelSelected ? selectedCustomModel : "Wan-AI/Wan2.1-T2V-1.3B");
+          const vRes = await fetch("/api/video", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              prompt: text || "cinematic video",
+              model: videoModelId
+            })
+          });
+          const vCt = vRes.headers.get("content-type") || "";
+          if (vRes.ok && vCt.startsWith("video/")) {
+            const vBlob = await vRes.blob();
+            const vUrl = URL.createObjectURL(vBlob);
+            thinkingMsg.text = `Відео готове (${videoModelId}): [Завантажити MP4](${vUrl})`;
+            thinkingMsg.thoughts = `• Генерація відео через /api/video
+• Модель: ${videoModelId}`;
+          } else {
+            const vErrText = await vRes.text();
+            let vErr = {};
+            try { vErr = vErrText ? JSON.parse(vErrText) : {}; } catch {}
+            const detail = (vErr.detail && (vErr.detail.error || vErr.detail.detail)) || vErr.error || vErrText.slice(0, 220) || `HTTP ${vRes.status}`;
+            thinkingMsg.text = `Не вдалося згенерувати відео (${videoModelId}): ${detail}`;
+            thinkingMsg.thoughts = `• Спроба генерації відео через /api/video
+• Статус: ${vRes.status}`;
+          }
+          saveState();
+          renderAll();
+          return;
+        }
+
+        const chatModelToSend = (selectedCustomModel && !isVideoModelSelected) ? selectedCustomModel : null;
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             message: text,
-            model: selectedCustomModel || null,
+            model: chatModelToSend,
             model_mode: effectiveMode,
             web_mode: "auto",
             language: selectedLang,

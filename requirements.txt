@@ -1,4 +1,3 @@
-flask
-requests
-gunicorn
-edge-tts
+fastapi
+httpx
+pydantic

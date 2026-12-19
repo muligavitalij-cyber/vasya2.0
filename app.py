@@ -358,18 +358,14 @@ async def tts_proxy():
     return JSONResponse(status_code=501, content={"error": "Server TTS not configured"})
 
 
-SPACE_ENDPOINTS: Dict[str, tuple[str, str]] = {
-    "Wan-AI/Wan2.1-T2V-1.3B": ("https://wan-ai-wan2-1-t2v-1-3b.hf.space", "predict"),
-    "Doubiiu/ToonCrafter": ("https://doubiiu-tooncrafter.hf.space", "predict"),
-    "Upsampler/LTX-2.5": ("https://upsampler-ltx-2-5.hf.space", "predict"),
-}
+SPACE_ENDPOINTS: Dict[str, tuple[str, str]] = {}
 
 
-def _space_base_url(model: str) -> str:
-    if model in SPACE_ENDPOINTS:
-        return SPACE_ENDPOINTS[model][0]
-    slug = model.strip().lower().replace("/", "-").replace("_", "-")
-    return f"https://{slug}.hf.space"
+def _space_base_url(model: str) -> Optional[str]:
+    entry = SPACE_ENDPOINTS.get(model)
+    if entry:
+        return entry[0]
+    return None
 
 
 def _extract_video_url(data: Any) -> Optional[str]:
@@ -394,7 +390,17 @@ async def generate_video(req: VideoRequest):
 
     hf_token = os.getenv("HF_TOKEN", "").strip()
     model = (req.model or os.getenv("HF_VIDEO_MODEL") or "Wan-AI/Wan2.1-T2V-1.3B").strip()
-    base_url, api_name = SPACE_ENDPOINTS.get(model, (_space_base_url(model), "generate"))
+    endpoint = SPACE_ENDPOINTS.get(model)
+    if not endpoint:
+        raise HTTPException(
+            status_code=501,
+            detail={
+                "error": "Video Space endpoint not configured",
+                "model": model,
+                "hint": "Add a verified (base_url, api_name) entry to SPACE_ENDPOINTS in app.py",
+            },
+        )
+    base_url, api_name = endpoint
 
     headers = {"Content-Type": "application/json"}
     if hf_token:
@@ -467,9 +473,9 @@ async def generate_video(req: VideoRequest):
 async def test_video(request: Request):
     body = {}
     try:
-        body = await request.json()
-    except Exception:
-        body = {}
-    prompt = body.get("prompt") or "cinematic drone shot over pine forest at sunset, smooth camera"
-    req = VideoRequest(prompt=prompt, model=body.get("model"))
-    return await generate_video(req)
+      body = await request.json()
+        except Exception:
+           body = {}
+        prompt = body.get("prompt") or "cinematic drone shot over pine forest at sunset, smooth camera"
+        req = VideoRequest(prompt=prompt, model=body.get("model"))
+        return await generate_video(req)

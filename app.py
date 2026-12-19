@@ -437,7 +437,7 @@ async def generate_video(req: VideoRequest):
         6,                                                # 10: quality
         "UniPCMultistep",                                 # 11: scheduler
         3.0,                                              # 12: flow_shift
-        "16",                                             # 13: frame_multiplier
+        16,                                               # 13: frame_multiplier
         True,                                             # 14: safe_mode
         "Built-in Lightning · 6 steps (balanced)",        # 15: speed_preset
         1.0,                                              # 16: speed_high_scale

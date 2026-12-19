@@ -473,9 +473,9 @@ async def generate_video(req: VideoRequest):
 async def test_video(request: Request):
     body = {}
     try:
-      body = await request.json()
-        except Exception:
-           body = {}
-        prompt = body.get("prompt") or "cinematic drone shot over pine forest at sunset, smooth camera"
-        req = VideoRequest(prompt=prompt, model=body.get("model"))
-        return await generate_video(req)
+        body = await request.json()
+    except Exception:
+        body = {}
+    prompt = body.get("prompt") or "cinematic drone shot over pine forest at sunset, smooth camera"
+    req = VideoRequest(prompt=prompt, model=body.get("model"))
+    return await generate_video(req)

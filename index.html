@@ -656,7 +656,7 @@
       <option value="smart">Смарт</option>
       <option value="pro">Про</option>
     </select>
-    <button id="openModelsBtn" class="pill-btn" type="button" title="Каталог моделей">🧩 Моделі</button>
+    <button id="openModelsBtn" class="pill-btn" type="button" onclick="window.__openVasyaModels && window.__openVasyaModels()" title="Каталог моделей">🧩 Моделі</button>
     <select id="langSelect" class="lang-select" aria-label="Вибір мови">
       <option value="auto">🌐 Авто</option>
       <option value="uk">🇺🇦 Українська</option>
@@ -1302,7 +1302,6 @@
       }
     }, { passive: true });
 
-    if (state.mode && !["auto","study","fast","smart","pro"].includes(state.mode)) { ensureModelOptionInSelect(state.mode, state.mode); }
     modelSelect.value = state.mode || "auto";
     modelSelect.addEventListener("change", () => {
       state.mode = modelSelect.value;
@@ -1416,6 +1415,11 @@
         opt.textContent = label || modelId;
         modelSelect.appendChild(opt);
       }
+    }
+
+    if (state.mode && !["auto", "study", "fast", "smart", "pro"].includes(state.mode)) {
+      ensureModelOptionInSelect(state.mode, state.mode);
+      modelSelect.value = state.mode;
     }
 
     function renderModelsCatalog() {
@@ -1540,9 +1544,6 @@
     });
 
     loadRemoteModelsCatalog();
-    renderAll();
-      setSidebarOpen(false);
-    });
 
     imageInput.addEventListener("change", async () => {
       const file = imageInput.files && imageInput.files[0];

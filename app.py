@@ -366,20 +366,12 @@ async def tts_proxy():
 
 
 SPACE_ENDPOINTS: Dict[str, tuple[str, str]] = {
-    "Ridinthatjawn/Wan_2.2_I2V_14B_Custom_Lora": (
-        "https://ridinthatjawn-wan-2-2-i2v-14b-custom-lora.hf.space",
-        "generate_video",
-    ),
-    "Wan-AI/Wan2.1-T2V-1.3B": (
-        "https://wan-ai-wan2-1-t2v-1-3b.hf.space",
-        "generate_video",
-    ),
-    "xzio79888/Wan2.2-14B-Preview": (
-        "https://xzio79888-wan2-2-14b-preview.hf.space",
-        "generate_video",
-    ),
     "multimodalart/Wan-2-2-First-Last-Frame": (
         "https://multimodalart-wan-2-2-first-last-frame.hf.space",
+        "generate_video",
+    ),
+    "Ridinthatjawn/Wan_2.2_I2V_14B_Custom_Lora": (
+        "https://ridinthatjawn-wan-2-2-i2v-14b-custom-lora.hf.space",
         "generate_video",
     ),
 }
@@ -411,8 +403,6 @@ def _build_video_candidates(requested_model: Optional[str]) -> List[str]:
         ordered.append(env_m)
     # Ставимо менш жорсткі / інші ендпоінти перед важким 14B LoRA в авто-ланцюжку
     preferred_order = [
-        "Wan-AI/Wan2.1-T2V-1.3B",
-        "xzio79888/Wan2.2-14B-Preview",
         "multimodalart/Wan-2-2-First-Last-Frame",
         "Ridinthatjawn/Wan_2.2_I2V_14B_Custom_Lora",
     ]
@@ -426,15 +416,22 @@ def _build_video_candidates(requested_model: Optional[str]) -> List[str]:
 
 
 def _parse_gradio_error(raw_data: str) -> str:
+    cleaned = (raw_data or "").strip()
+    if not cleaned or cleaned.lower() == "null":
+        return "Gradio Space error: порожня відповідь (null) у потоці подій"
     try:
-        err_obj = json.loads(raw_data)
+        err_obj = json.loads(cleaned)
+        if err_obj is None:
+            return "Gradio Space error: порожня відповідь (null) у потоці подій"
         if isinstance(err_obj, dict):
             title = str(err_obj.get("title") or "Gradio Space error").strip()
-            msg = str(err_obj.get("error") or raw_data[:300]).strip()
+            msg = str(err_obj.get("error") or err_obj.get("message") or "").strip()
+            if not msg:
+                msg = json.dumps(err_obj, ensure_ascii=False)[:300]
             return f"{title}: {msg}"
     except Exception:
         pass
-    return raw_data[:300]
+    return cleaned[:300]
 
 
 @app.post("/api/video")

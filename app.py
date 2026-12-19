@@ -369,7 +369,15 @@ SPACE_ENDPOINTS: Dict[str, tuple[str, str]] = {
         "generate_video",
     ),
     "Wan-AI/Wan2.1-T2V-1.3B": (
-        "https://ridinthatjawn-wan-2-2-i2v-14b-custom-lora.hf.space",
+        "https://wan-ai-wan2-1-t2v-1-3b.hf.space",
+        "generate_video",
+    ),
+    "xzio79888/Wan2.2-14B-Preview": (
+        "https://xzio79888-wan2-2-14b-preview.hf.space",
+        "generate_video",
+    ),
+    "multimodalart/Wan-2-2-First-Last-Frame": (
+        "https://multimodalart-wan-2-2-first-last-frame.hf.space",
         "generate_video",
     ),
 }
@@ -420,7 +428,7 @@ async def generate_video(req: VideoRequest):
         req.negative_prompt
         or "色调艳丽, 过曝, 静态, 细节模糊不清, 字幕, 风格, 作品, 画作, 画面, 静止, 整体发灰, 最差质量, 低质量, JPEG压缩残留, 丑陋的, 残缺的, 多余的手指, 画得不好的手部, 画得不好的脸部, 畸形的, 毁容的, 形态畸形的肢体, 手指融合, 静止不动的画面, 杂乱的背景, 三条腿, 背景人很多, 倒着走, person, people, human, woman, man, flying, jumping, swimwear, underwear"
     )
-    steps_val = req.num_inference_steps if req.num_inference_steps is not None else 6
+    steps_val = req.num_inference_steps if req.num_inference_steps is not None else 4
     guidance_val = req.guidance_scale if req.guidance_scale is not None else 1.0
 
     data_items: List[Any] = [
@@ -429,7 +437,7 @@ async def generate_video(req: VideoRequest):
         req.prompt,                                       # 2: prompt
         steps_val,                                        # 3: steps
         default_neg,                                      # 4: negative_prompt
-        3.5,                                              # 5: duration_seconds
+        1.0,                                              # 5: duration_seconds
         guidance_val,                                     # 6: guidance_scale
         1.0,                                              # 7: guidance_scale_2
         42,                                               # 8: seed

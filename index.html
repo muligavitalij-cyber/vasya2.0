@@ -1372,6 +1372,7 @@
       // Фото
       { id: "flux-2-klein-9b", name: "FLUX.2 Klein 9B", provider: "Cloudflare", category: "photo", task: "text_to_image", kind: "image" },
       { id: "flux-2-klein-4b", name: "FLUX.2 Klein 4B", provider: "Cloudflare", category: "photo", task: "text_to_image", kind: "image" },
+      { id: "vasia-image-1.0", name: "Vasia image 1.0", provider: "Vasia", category: "photo", task: "image_generation", kind: "image", local: true },
       { id: "flux-2-dev", name: "FLUX.2 Dev", provider: "Cloudflare", category: "photo", task: "text_to_image", kind: "image" },
       { id: "HikariDawn/CodecOPSD-H3-Image", name: "CodecOPSD H3 Image", provider: "HF Space", category: "photo", task: "image_gen", kind: "video" },
       // Відео
@@ -1534,6 +1535,8 @@
         if (Array.isArray(data.video_spaces)) {
           data.video_spaces.forEach((s) => addItem({ ...s, provider: "HF Space" }));
         }
+        const vasiaItem = FALLBACK_MODELS.find((m) => m.id === "vasia-image-1.0");
+        if (vasiaItem) addItem(vasiaItem);
         FALLBACK_MODELS.forEach(addItem);
 
         if (merged.length > 0) {
@@ -1910,6 +1913,29 @@
       const isVideoPrompt = /(створи відео|згенеруй відео|відео як|відео де|create video|generate video)/i.test(text);
 
       try {
+        const isVasiaImageSelected = selectedCustomModel === "vasia-image-1.0";
+        if (isVasiaImageSelected) {
+          let mod = null;
+          try {
+            mod = await import("./vasia-image.js");
+          } catch {
+            mod = null;
+          }
+          if (mod && typeof mod.renderVasiaImagePngDataUrl === "function") {
+            const out = await mod.renderVasiaImagePngDataUrl(text || "сонячний день, пагорби, ставок", 1024, 768);
+            thinkingMsg.text = `Намальовано локально (**Vasia image 1.0**). Можна одразу передати в Wan 2.2.`;
+            thinkingMsg.photos = [{ image_url: out.dataUrl, alt: text || "Vasia image 1.0" }];
+            thinkingMsg.thoughts = "• Локальний рендер SVG -> Canvas -> PNG\n• Без сервера та лімітів";
+          } else {
+            thinkingMsg.text = "Не знайдено модуль `./vasia-image.js` поруч з `index.html`. Додай файл `vasia-image.js` у корінь проєкту.";
+            thinkingMsg.photos = [];
+            thinkingMsg.thoughts = "• Спроба імпорту ./vasia-image.js не вдалася";
+          }
+          saveState();
+          renderAll();
+          return;
+        }
+
         if (isVideoModelSelected || isVideoPrompt) {
           const videoModelId = isVideoModelSelected && !selectedCustomModel.includes("/")
             ? "Wan-AI/Wan2.1-T2V-1.3B"

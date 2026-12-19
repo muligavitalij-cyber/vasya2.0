@@ -1916,10 +1916,11 @@
         const isVasiaImageSelected = selectedCustomModel === "vasia-image-1.0";
         if (isVasiaImageSelected) {
           let mod = null;
+          let importErr = "";
           try {
-            mod = await import("./vasia-image.js");
-          } catch {
-            mod = null;
+            mod = await import("./vasia-image.js?v=1");
+          } catch (err) {
+            importErr = (err && err.message) ? err.message : String(err);
           }
           if (mod && typeof mod.renderVasiaImagePngDataUrl === "function") {
             const out = await mod.renderVasiaImagePngDataUrl(text || "сонячний день, пагорби, ставок", 1024, 768);
@@ -1927,9 +1928,9 @@
             thinkingMsg.photos = [{ image_url: out.dataUrl, alt: text || "Vasia image 1.0" }];
             thinkingMsg.thoughts = "• Локальний рендер SVG -> Canvas -> PNG\n• Без сервера та лімітів";
           } else {
-            thinkingMsg.text = "Не знайдено модуль `./vasia-image.js` поруч з `index.html`. Додай файл `vasia-image.js` у корінь проєкту.";
+            thinkingMsg.text = `Не вдалося завантажити \`./vasia-image.js\`: ${importErr || "експорт renderVasiaImagePngDataUrl не знайдено"}.`;
             thinkingMsg.photos = [];
-            thinkingMsg.thoughts = "• Спроба імпорту ./vasia-image.js не вдалася";
+            thinkingMsg.thoughts = `• Помилка імпорту ./vasia-image.js\n• ${importErr || "missing export"}`;
           }
           saveState();
           renderAll();

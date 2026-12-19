@@ -572,6 +572,7 @@
       font-weight: 600;
       cursor: pointer;
       white-space: nowrap;
+      flex-shrink: 0;
     }
     .models-tab.active {
       background: #2563eb;
@@ -1898,11 +1899,23 @@
             }))
           })
         });
-        const data = await res.json();
+        const rawText = await res.text();
+        let data = {};
+        try {
+          data = rawText ? JSON.parse(rawText) : {};
+        } catch {
+          data = { error: rawText ? rawText.slice(0, 300) : `HTTP ${res.status}` };
+        }
         const detailErr = data && data.detail && typeof data.detail === "object"
           ? (data.detail.message || JSON.stringify(data.detail))
           : (typeof data.detail === "string" ? data.detail : "");
-        const replyText = data.reply || data.response || data.error || detailErr || "Порожня відповідь від сервера.";
+        const replyText =
+          data.reply ||
+          data.response ||
+          data.choices?.[0]?.message?.content ||
+          data.error ||
+          detailErr ||
+          (res.ok ? "Порожня відповідь від сервера." : `Помилка сервера (HTTP ${res.status}).`);
         const replyPhotos = Array.isArray(data.photos) ? data.photos : [];
         const didSearch = typeof data.used_search === "boolean" ? data.used_search : null;
 

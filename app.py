@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-app = FastAPI(title="Vasya Backend Proxy", version="2.5.0")
+app = FastAPI(title="Vasya Backend Proxy", version="2.5.1")
 
 app.add_middleware(
     CORSMiddleware,
@@ -20,7 +20,6 @@ app.add_middleware(
 
 RETRY_STATUS_CODES = {401, 402, 403, 404, 408, 409, 429, 500, 502, 503, 504}
 
-# Catalog of Cloudflare Workers AI models from video_1.mp4
 CLOUDFLARE_MODEL_CATALOG: List[Dict[str, Any]] = [
     {"id": "clef-omni", "provider": "Cloudflare", "task": "text_generation", "multimodal": True},
     {"id": "clef-flash", "provider": "Cloudflare", "task": "text_generation", "multimodal": True},
@@ -73,7 +72,6 @@ CLOUDFLARE_MODEL_CATALOG: List[Dict[str, Any]] = [
     {"id": "whisper", "provider": "OpenAI", "task": "automatic_speech_recognition", "multimodal": False},
 ]
 
-# Catalog of Hugging Face Spaces & models collected for Vasya platform UI/routing
 VIDEO_SPACE_CATALOG: List[Dict[str, Any]] = [
     {"id": "hugging-apps/SenseNova-Realita-V1.0", "name": "SenseNova-Realita V1.0", "type": "space", "status": "running_zero", "task": "talking_video_speech"},
     {"id": "PaigVan/MiniMax-H3-Character-Swap-LoRA", "name": "MiniMax-H3 Character Swap LoRA", "type": "space", "status": "running_zero", "task": "character_swap"},
@@ -305,9 +303,23 @@ async def chat(request: Request):
         raise HTTPException(status_code=503, detail="No AI providers configured")
 
     messages = [{"role": m.role, "content": m.content} for m in req.messages]
-    errors: List[Dict[str, Any]] = []
+    lang = str(raw.get("language") or "auto").strip().lower()
+    mode = str(raw.get("model_mode") or "auto").strip().lower()
+    sys_parts = []
+    if lang == "uk":
+        sys_parts.append("Відповідай українською мовою.")
+    elif lang in ("en", "pl", "de", "es"):
+        lang_names = {"en": "English", "pl": "Polish", "de": "German", "es": "Spanish"}
+        sys_parts.append(f"Reply in {lang_names[lang]}.")
+    if mode == "study":
+        sys_parts.append("Пояснюй крок за кроком, зрозуміло та структуровано.")
+    if sys_parts and not any(m.get("role") == "system" for m in messages):
+        messages.insert(0, {"role": "system", "content": " ".join(sys_parts)})
 
-    async with httpx.AsyncClient(timeout=60.0) as client:
+    errors: List[Dict[str, Any]] = []
+    cf_ids = {m["id"] for m in CLOUDFLARE_MODEL_CATALOG}
+
+    async with httpx.AsyncClient(timeout=45.0) as client:
         for provider in providers:
             headers = {
                 "Authorization": f"Bearer {provider['key']}",
@@ -317,8 +329,16 @@ async def chat(request: Request):
                 headers["HTTP-Referer"] = os.getenv("APP_URL", "https://vasya2-0.vercel.app")
                 headers["X-Title"] = "Vasya AI"
 
+            chosen_model = provider["model"]
+            if req.model and provider == providers[0]:
+                req_m = str(req.model).strip()
+                if provider["name"].startswith("cloudflare") and not req_m.startswith("@cf/") and "/" not in req_m:
+                    chosen_model = req_m if req_m in cf_ids else provider["model"]
+                else:
+                    chosen_model = req_m
+
             payload = {
-                "model": req.model if (req.model and provider == providers[0]) else provider["model"],
+                "model": chosen_model,
                 "messages": messages,
                 "temperature": req.temperature,
                 "max_tokens": req.max_tokens,
@@ -331,7 +351,7 @@ async def chat(request: Request):
                 errors.append({"provider": provider["name"], "error": str(exc)})
                 continue
 
-            if resp.status_code in RETRY_STATUS_CODES:
+            if resp.status_code in RETRY_STATUS_CODES or resp.status_code >= 400:
                 errors.append({
                     "provider": provider["name"],
                     "status": resp.status_code,
@@ -339,22 +359,56 @@ async def chat(request: Request):
                 })
                 continue
 
-            if resp.status_code >= 400:
+            try:
+                data = resp.json()
+            except Exception:
+                errors.append({"provider": provider["name"], "status": resp.status_code, "body": resp.text[:300]})
+                continue
+
+            if not isinstance(data, dict):
+                errors.append({"provider": provider["name"], "status": resp.status_code, "body": "Non-dict JSON"})
+                continue
+
+            reply_text = ""
+            choices = data.get("choices")
+            if isinstance(choices, list) and choices:
+                first = choices[0] if isinstance(choices[0], dict) else {}
+                msg_obj = first.get("message") if isinstance(first.get("message"), dict) else {}
+                content = msg_obj.get("content")
+                if isinstance(content, str):
+                    reply_text = content.strip()
+                elif isinstance(content, list):
+                    parts = [p.get("text", "") for p in content if isinstance(p, dict) and p.get("type") == "text"]
+                    reply_text = "\n".join(t for t in parts if t).strip()
+                if not reply_text and isinstance(first.get("text"), str):
+                    reply_text = first["text"].strip()
+
+            if not reply_text and isinstance(data.get("result"), dict):
+                res_obj = data["result"]
+                if isinstance(res_obj.get("response"), str):
+                    reply_text = res_obj["response"].strip()
+
+            if not reply_text:
                 errors.append({
                     "provider": provider["name"],
                     "status": resp.status_code,
-                    "body": resp.text[:300],
+                    "body": "Empty content in response",
                 })
                 continue
 
-            data = resp.json()
             data["_provider"] = provider["name"]
+            data["reply"] = reply_text
             return JSONResponse(content=data)
 
     raise HTTPException(
         status_code=502,
         detail={"message": "All providers failed", "errors": errors},
     )
+
+
+@app.post("/api/tts")
+async def tts_proxy():
+    return JSONResponse(status_code=501, content={"error": "Server TTS not configured"})
 
 
 @app.post("/api/video")

@@ -1895,7 +1895,10 @@
           })
         });
         const data = await res.json();
-        const replyText = data.reply || data.response || data.error || "Порожня відповідь від сервера.";
+        const detailErr = data && data.detail && typeof data.detail === "object"
+          ? (data.detail.message || JSON.stringify(data.detail))
+          : (typeof data.detail === "string" ? data.detail : "");
+        const replyText = data.reply || data.response || data.error || detailErr || "Порожня відповідь від сервера.";
         const replyPhotos = Array.isArray(data.photos) ? data.photos : [];
         const didSearch = typeof data.used_search === "boolean" ? data.used_search : null;
 

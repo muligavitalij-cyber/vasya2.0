@@ -358,60 +358,109 @@ async def tts_proxy():
     return JSONResponse(status_code=501, content={"error": "Server TTS not configured"})
 
 
+SPACE_ENDPOINTS: Dict[str, tuple[str, str]] = {
+    "Wan-AI/Wan2.1-T2V-1.3B": ("https://wan-ai-wan2-1-t2v-1-3b.hf.space", "predict"),
+    "Doubiiu/ToonCrafter": ("https://doubiiu-tooncrafter.hf.space", "predict"),
+    "Upsampler/LTX-2.5": ("https://upsampler-ltx-2-5.hf.space", "predict"),
+}
+
+
+def _space_base_url(model: str) -> str:
+    if model in SPACE_ENDPOINTS:
+        return SPACE_ENDPOINTS[model][0]
+    slug = model.strip().lower().replace("/", "-").replace("_", "-")
+    return f"https://{slug}.hf.space"
+
+
+def _extract_video_url(data: Any) -> Optional[str]:
+    if isinstance(data, str) and data.startswith(("http://", "https://")):
+        return data
+    if isinstance(data, dict):
+        if isinstance(data.get("url"), str):
+            return data["url"]
+        if isinstance(data.get("video"), dict) and isinstance(data["video"].get("url"), str):
+            return data["video"]["url"]
+    if isinstance(data, list):
+        for item in data:
+            found = _extract_video_url(item)
+            if found:
+                return found
+    return None
+
+
 @app.post("/api/video")
 async def generate_video(req: VideoRequest):
+    import json
+
     hf_token = os.getenv("HF_TOKEN", "").strip()
-    if not hf_token:
-        raise HTTPException(status_code=503, detail="HF_TOKEN is not configured")
-
     model = (req.model or os.getenv("HF_VIDEO_MODEL") or "Wan-AI/Wan2.1-T2V-1.3B").strip()
-    url = f"https://router.huggingface.co/hf-inference/models/{model}"
+    base_url, api_name = SPACE_ENDPOINTS.get(model, (_space_base_url(model), "generate"))
 
-    parameters: Dict[str, Any] = {}
-    if req.negative_prompt:
-        parameters["negative_prompt"] = req.negative_prompt
-    if req.num_inference_steps:
-        parameters["num_inference_steps"] = req.num_inference_steps
-    if req.guidance_scale is not None:
-        parameters["guidance_scale"] = req.guidance_scale
+    headers = {"Content-Type": "application/json"}
+    if hf_token:
+        headers["Authorization"] = f"Bearer {hf_token}"
 
-    payload: Dict[str, Any] = {"inputs": req.prompt}
-    if parameters:
-        payload["parameters"] = parameters
+    submit_url = f"{base_url}/gradio_api/call/{api_name}"
+    payload = {"data": [req.prompt]}
 
-    headers = {
-        "Authorization": f"Bearer {hf_token}",
-        "Content-Type": "application/json",
-    }
+    async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, read=120.0)) as client:
+        start_resp = await client.post(submit_url, headers=headers, json=payload)
+        if start_resp.status_code >= 400:
+            raise HTTPException(
+                status_code=start_resp.status_code,
+                detail={
+                    "error": f"Gradio Space submit failed (HTTP {start_resp.status_code})",
+                    "model": model,
+                    "url": submit_url,
+                    "detail": start_resp.text[:500],
+                },
+            )
 
-    async with httpx.AsyncClient(timeout=75.0) as client:
-        resp = await client.post(url, headers=headers, json=payload)
+        event_id = start_resp.json().get("event_id")
+        if not event_id:
+            raise HTTPException(status_code=502, detail="Gradio Space did not return event_id")
 
-    if resp.status_code == 503:
-        return JSONResponse(
-            status_code=503,
-            content={"error": "Model is loading or busy on Hugging Face", "detail": resp.text[:500]},
+        stream_url = f"{base_url}/gradio_api/call/{api_name}/{event_id}"
+        current_event = ""
+        final_payload: Any = None
+
+        stream_headers = {"Authorization": f"Bearer {hf_token}"} if hf_token else {}
+        async with client.stream("GET", stream_url, headers=stream_headers) as stream_resp:
+            if stream_resp.status_code >= 400:
+                body = (await stream_resp.aread()).decode("utf-8", errors="ignore")
+                raise HTTPException(status_code=stream_resp.status_code, detail=body[:500])
+
+            async for line in stream_resp.aiter_lines():
+                if line.startswith("event:"):
+                    current_event = line.removeprefix("event:").strip()
+                elif line.startswith("data:"):
+                    raw_data = line.removeprefix("data:").strip()
+                    if current_event == "error":
+                        raise HTTPException(
+                            status_code=502,
+                            detail={"error": "Gradio Space error", "detail": raw_data[:500]},
+                        )
+                    if current_event == "complete":
+                        try:
+                            final_payload = json.loads(raw_data)
+                        except Exception:
+                            final_payload = raw_data
+                        break
+
+        video_url = _extract_video_url(final_payload)
+        if not video_url:
+            return JSONResponse(content={"model": model, "result": final_payload})
+
+        vid_resp = await client.get(video_url, headers=headers)
+        if vid_resp.status_code >= 400:
+            return JSONResponse(content={"model": model, "video_url": video_url})
+
+        media_type = vid_resp.headers.get("content-type", "video/mp4")
+        return StreamingResponse(
+            iter([vid_resp.content]),
+            media_type=media_type if media_type.startswith("video/") else "video/mp4",
+            headers={"X-Video-Model": model},
         )
-
-    if resp.status_code >= 400:
-        raise HTTPException(
-            status_code=resp.status_code,
-            detail={
-                "error": f"Hugging Face video request failed (HTTP {resp.status_code})",
-                "model": model,
-                "detail": resp.text[:500],
-            },
-        )
-
-    content_type = resp.headers.get("content-type", "video/mp4")
-    if "application/json" in content_type:
-        return JSONResponse(content=resp.json())
-
-    return StreamingResponse(
-        iter([resp.content]),
-        media_type=content_type if content_type.startswith("video/") else "video/mp4",
-        headers={"X-Video-Model": model},
-    )
 
 
 @app.post("/api/video/test")

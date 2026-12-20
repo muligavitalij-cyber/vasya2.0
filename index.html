@@ -650,7 +650,7 @@
       cursor: pointer;
     }
   </style>
-  </head>
+</head>
 <body>
   <header class="top-bar">
     <button id="openSidebarBtn" class="icon-btn" type="button" aria-label="Відкрити чати">☰</button>
@@ -772,10 +772,7 @@
     const requestEstimateBadge = document.getElementById("requestEstimateBadge");
 
     if (typeof marked !== "undefined") {
-      marked.setOptions({
-        breaks: true,
-        gfm: true
-      });
+      marked.setOptions({ breaks: true, gfm: true });
     }
 
     let state = loadState();
@@ -810,13 +807,11 @@
     }
 
     function getVoiceForSelectedLanguage() {
-      const code = resolveSpeechLangCode();
-      return VOICE_BY_LANG[code] || "uk-UA-OstapNeural";
+      return VOICE_BY_LANG[resolveSpeechLangCode()] || "uk-UA-OstapNeural";
     }
 
     function getSpeechLocale() {
-      const code = resolveSpeechLangCode();
-      return SPEECH_LOCALE_BY_LANG[code] || "uk-UA";
+      return SPEECH_LOCALE_BY_LANG[resolveSpeechLangCode()] || "uk-UA";
     }
 
     function defaultState() {
@@ -826,11 +821,7 @@
         activeChatId: firstId,
         mode: "auto",
         language: "auto",
-        usage: {
-          day: todayUtc(),
-          used: 0,
-          limit: DAILY_LIMIT
-        },
+        usage: { day: todayUtc(), used: 0, limit: DAILY_LIMIT },
         chats: {
           [firstId]: {
             id: firstId,
@@ -880,18 +871,12 @@
       const lines = [];
       lines.push(`• Режим роботи: ${effectiveMode || "auto"}`);
       lines.push(`• Мова відповіді: ${language || "auto"}`);
-      if (hadImage) {
-        lines.push("• Розглядаю прикріплене фото");
-      }
+      if (hadImage) lines.push("• Розглядаю прикріплене фото");
       const lower = String(userText || "").toLowerCase();
       const photoList = Array.isArray(photos) ? photos : [];
 
       if (/фото|картинк|зображен|покаж|скин|photo|image/i.test(lower) || photoList.length > 0) {
-        lines.push(
-          photoList.length > 0
-            ? `• Підтягнуто фото з Pixabay: ${photoList.length}`
-            : "• Фото за запитом не знайдено"
-        );
+        lines.push(photoList.length > 0 ? `• Підтягнуто фото: ${photoList.length}` : "• Фото за запитом не знайдено");
       }
 
       if (usedSearch === true) {
@@ -914,9 +899,7 @@
       if (!item) return "";
       if (typeof item === "string") return item.trim();
       if (typeof item === "object") {
-        return String(
-          item.image_url || item.url || item.webformatURL || item.largeImageURL || item.previewURL || ""
-        ).trim();
+        return String(item.image_url || item.url || item.webformatURL || item.largeImageURL || item.previewURL || "").trim();
       }
       return "";
     }
@@ -924,27 +907,18 @@
     function stopSpeech(shouldRender = true) {
       speechSessionId += 1;
       if (activeAudioEl) {
-        try {
-          activeAudioEl.pause();
-          activeAudioEl.currentTime = 0;
-        } catch {}
+        try { activeAudioEl.pause(); activeAudioEl.currentTime = 0; } catch {}
         activeAudioEl = null;
       }
       if (activeAudioUrl) {
-        try {
-          URL.revokeObjectURL(activeAudioUrl);
-        } catch {}
+        try { URL.revokeObjectURL(activeAudioUrl); } catch {}
         activeAudioUrl = null;
       }
       if ("speechSynthesis" in window) {
-        try {
-          window.speechSynthesis.cancel();
-        } catch {}
+        try { window.speechSynthesis.cancel(); } catch {}
       }
       speakingIndex = null;
-      if (shouldRender) {
-        renderMessages();
-      }
+      if (shouldRender) renderMessages();
     }
 
     function cleanForSpeech(rawText) {
@@ -969,101 +943,46 @@
 
     function speakFallbackBrowser(cleaned, msgIndex, sessionId, langCode, locale) {
       if (!("speechSynthesis" in window) || sessionId !== speechSessionId) {
-        if (sessionId === speechSessionId) {
-          speakingIndex = null;
-          renderMessages();
-        }
+        if (sessionId === speechSessionId) { speakingIndex = null; renderMessages(); }
         return;
       }
-
       const utterance = new SpeechSynthesisUtterance(cleaned);
       utterance.lang = locale;
       const matchedVoice = pickBrowserVoiceForLang(langCode);
-      if (matchedVoice) {
-        utterance.voice = matchedVoice;
-      }
-
-      utterance.onend = () => {
-        if (sessionId === speechSessionId && speakingIndex === msgIndex) {
-          speakingIndex = null;
-          renderMessages();
-        }
-      };
-      utterance.onerror = () => {
-        if (sessionId === speechSessionId && speakingIndex === msgIndex) {
-          speakingIndex = null;
-          renderMessages();
-        }
-      };
-
-      try {
-        window.speechSynthesis.speak(utterance);
-      } catch {
-        if (sessionId === speechSessionId) {
-          speakingIndex = null;
-          renderMessages();
-        }
-      }
+      if (matchedVoice) utterance.voice = matchedVoice;
+      utterance.onend = () => { if (sessionId === speechSessionId && speakingIndex === msgIndex) { speakingIndex = null; renderMessages(); } };
+      utterance.onerror = () => { if (sessionId === speechSessionId && speakingIndex === msgIndex) { speakingIndex = null; renderMessages(); } };
+      try { window.speechSynthesis.speak(utterance); } catch { if (sessionId === speechSessionId) { speakingIndex = null; renderMessages(); } }
     }
 
     async function toggleSpeakMessage(msgIndex, text) {
       const wasSpeakingThis = speakingIndex === msgIndex;
       stopSpeech(false);
-
-      if (wasSpeakingThis) {
-        renderMessages();
-        return;
-      }
-
+      if (wasSpeakingThis) { renderMessages(); return; }
       const cleaned = cleanForSpeech(text);
-      if (!cleaned) {
-        renderMessages();
-        return;
-      }
-
+      if (!cleaned) { renderMessages(); return; }
       const sessionId = speechSessionId;
       const langCode = resolveSpeechLangCode();
       const voice = getVoiceForSelectedLanguage();
       const locale = getSpeechLocale();
       speakingIndex = msgIndex;
       renderMessages();
-
       try {
         const res = await fetch("/api/tts", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            text: cleaned,
-            voice,
-            language: langCode
-          })
+          body: JSON.stringify({ text: cleaned, voice, language: langCode })
         });
-
         if (sessionId !== speechSessionId) return;
-
-        if (!res.ok) {
-          speakFallbackBrowser(cleaned, msgIndex, sessionId, langCode, locale);
-          return;
-        }
-
+        if (!res.ok) { speakFallbackBrowser(cleaned, msgIndex, sessionId, langCode, locale); return; }
         const blob = await res.blob();
         if (sessionId !== speechSessionId) return;
-
-        if (!blob || blob.size === 0) {
-          speakFallbackBrowser(cleaned, msgIndex, sessionId, langCode, locale);
-          return;
-        }
-
+        if (!blob || blob.size === 0) { speakFallbackBrowser(cleaned, msgIndex, sessionId, langCode, locale); return; }
         const audioUrl = URL.createObjectURL(blob);
         const audio = new Audio(audioUrl);
         activeAudioEl = audio;
         activeAudioUrl = audioUrl;
-
-        audio.onended = () => {
-          if (sessionId === speechSessionId) {
-            stopSpeech(true);
-          }
-        };
+        audio.onended = () => { if (sessionId === speechSessionId) stopSpeech(true); };
         audio.onerror = () => {
           if (sessionId === speechSessionId) {
             stopSpeech(false);
@@ -1072,19 +991,14 @@
             speakFallbackBrowser(cleaned, msgIndex, sessionId, langCode, locale);
           }
         };
-
         await audio.play();
       } catch {
-        if (sessionId === speechSessionId) {
-          speakFallbackBrowser(cleaned, msgIndex, sessionId, langCode, locale);
-        }
+        if (sessionId === speechSessionId) speakFallbackBrowser(cleaned, msgIndex, sessionId, langCode, locale);
       }
     }
 
     if ("speechSynthesis" in window) {
-      window.speechSynthesis.onvoiceschanged = () => {
-        pickBrowserVoiceForLang(resolveSpeechLangCode());
-      };
+      window.speechSynthesis.onvoiceschanged = () => pickBrowserVoiceForLang(resolveSpeechLangCode());
     }
 
     async function copyMessageText(text, btnEl) {
@@ -1103,92 +1017,48 @@
       if (btnEl) {
         const prev = btnEl.textContent;
         btnEl.textContent = "✅ Скопійовано";
-        setTimeout(() => {
-          btnEl.textContent = prev;
-        }, 1400);
+        setTimeout(() => { btnEl.textContent = prev; }, 1400);
       }
     }
 
     function renderBookFractions(containerEl) {
       if (!containerEl) return;
-
       const walker = document.createTreeWalker(containerEl, NodeFilter.SHOW_TEXT, {
         acceptNode(node) {
-          if (!node.nodeValue || !node.nodeValue.includes("/")) {
-            return NodeFilter.FILTER_REJECT;
-          }
+          if (!node.nodeValue || !node.nodeValue.includes("/")) return NodeFilter.FILTER_REJECT;
           const parent = node.parentElement;
-          if (!parent || parent.closest("code, pre, .book-frac, a")) {
-            return NodeFilter.FILTER_REJECT;
-          }
+          if (!parent || parent.closest("code, pre, .book-frac, a")) return NodeFilter.FILTER_REJECT;
           return NodeFilter.FILTER_ACCEPT;
         },
       });
-
       const textNodes = [];
-      while (walker.nextNode()) {
-        textNodes.push(walker.currentNode);
-      }
-
+      while (walker.nextNode()) textNodes.push(walker.currentNode);
       const fracRegex = /(^|[\s(=+\-×·÷≈<>[(])(\d{1,4})\s*\/\s*(\d{1,4})(?=[\s)=+\-×·÷≈<>.,;!?\]):]|$)/g;
-
       for (const node of textNodes) {
         const text = node.nodeValue;
         fracRegex.lastIndex = 0;
         if (!fracRegex.test(text)) continue;
-
         fracRegex.lastIndex = 0;
         const frag = document.createDocumentFragment();
-        let lastIndex = 0;
-        let match;
-        let changed = false;
-
+        let lastIndex = 0, match, changed = false;
         while ((match = fracRegex.exec(text)) !== null) {
-          const prefix = match[1] || "";
-          const num = match[2];
-          const den = match[3];
-          const matchStart = match.index;
-          const fullMatch = match[0];
-
-          const isLikelyDate =
-            Number(num) >= 1 &&
-            Number(num) <= 31 &&
-            Number(den) >= 1 &&
-            Number(den) <= 12 &&
-            !/[=+\-×·÷≈]/.test(prefix);
-
+          const prefix = match[1] || "", num = match[2], den = match[3];
+          const matchStart = match.index, fullMatch = match[0];
+          const isLikelyDate = Number(num) >= 1 && Number(num) <= 31 && Number(den) >= 1 && Number(den) <= 12 && !/[=+\-×·÷≈]/.test(prefix);
           if (isLikelyDate) continue;
-
           changed = true;
-          if (matchStart > lastIndex) {
-            frag.appendChild(document.createTextNode(text.slice(lastIndex, matchStart)));
-          }
-          if (prefix) {
-            frag.appendChild(document.createTextNode(prefix));
-          }
-
+          if (matchStart > lastIndex) frag.appendChild(document.createTextNode(text.slice(lastIndex, matchStart)));
+          if (prefix) frag.appendChild(document.createTextNode(prefix));
           const span = document.createElement("span");
           span.className = "book-frac";
-
-          const numEl = document.createElement("span");
-          numEl.className = "book-frac-num";
-          numEl.textContent = num;
-
-          const denEl = document.createElement("span");
-          denEl.className = "book-frac-den";
-          denEl.textContent = den;
-
-          span.appendChild(numEl);
-          span.appendChild(denEl);
+          const numEl = document.createElement("span"); numEl.className = "book-frac-num"; numEl.textContent = num;
+          const denEl = document.createElement("span"); denEl.className = "book-frac-den"; denEl.textContent = den;
+          span.appendChild(numEl); span.appendChild(denEl);
           frag.appendChild(span);
-
           lastIndex = matchStart + fullMatch.length;
         }
-
         if (changed) {
-          if (lastIndex < text.length) {
-            frag.appendChild(document.createTextNode(text.slice(lastIndex)));
-          }
+          if (lastIndex < text.length) frag.appendChild(document.createTextNode(text.slice(lastIndex)));
           node.parentNode.replaceChild(frag, node);
         }
       }
@@ -1196,17 +1066,15 @@
 
     function wrapTablesForMobile(containerEl) {
       if (!containerEl) return;
-      const tables = containerEl.querySelectorAll("table");
-      tables.forEach((tbl) => {
-        if (tbl.parentElement && tbl.parentElement.classList.contains("table-scroll-wrap")) {
-          return;
-        }
+      containerEl.querySelectorAll("table").forEach((tbl) => {
+        if (tbl.parentElement && tbl.parentElement.classList.contains("table-scroll-wrap")) return;
         const wrap = document.createElement("div");
         wrap.className = "table-scroll-wrap";
         tbl.parentNode.insertBefore(wrap, tbl);
         wrap.appendChild(tbl);
       });
     }
+
     function updateAttachmentUi() {
       if (pendingImageBase64) {
         attachmentThumb.src = pendingImageBase64;
@@ -1229,13 +1097,9 @@
             const targetW = Math.max(1, Math.round(img.width * scale));
             const targetH = Math.max(1, Math.round(img.height * scale));
             const canvas = document.createElement("canvas");
-            canvas.width = targetW;
-            canvas.height = targetH;
+            canvas.width = targetW; canvas.height = targetH;
             const ctx = canvas.getContext("2d");
-            if (!ctx) {
-              resolve(String(reader.result));
-              return;
-            }
+            if (!ctx) { resolve(String(reader.result)); return; }
             ctx.drawImage(img, 0, 0, targetW, targetH);
             resolve(canvas.toDataURL("image/jpeg", quality));
           };
@@ -1253,12 +1117,8 @@
 
     function classifyLocal(text, hasImage) {
       const clean = (text || "").trim();
-      if (LARGE_RE.test(clean) || clean.length >= 450) {
-        return { tier: "large", label: "Великий", cost: COSTS.large };
-      }
-      if (hasImage || MEDIUM_RE.test(clean) || clean.length >= 90) {
-        return { tier: "medium", label: "Середній", cost: COSTS.medium };
-      }
+      if (LARGE_RE.test(clean) || clean.length >= 450) return { tier: "large", label: "Великий", cost: COSTS.large };
+      if (hasImage || MEDIUM_RE.test(clean) || clean.length >= 90) return { tier: "medium", label: "Середній", cost: COSTS.medium };
       return { tier: "small", label: "Малий", cost: COSTS.small };
     }
 
@@ -1270,7 +1130,6 @@
       const used = state.usage.used || 0;
       const remaining = Math.max(0, limit - used);
       limitRemainingText.textContent = `Ліміт: ${remaining} / ${limit} од.`;
-
       const est = classifyLocal(messageInput.value, Boolean(pendingImageBase64));
       requestEstimateBadge.textContent = `${est.label} • ${est.cost} од.`;
     }
@@ -1284,43 +1143,31 @@
     closeSidebarBtn.addEventListener("click", () => setSidebarOpen(false));
     backdrop.addEventListener("click", () => setSidebarOpen(false));
 
-    let touchStartX = 0;
-    let touchStartY = 0;
-
+    let touchStartX = 0, touchStartY = 0;
     document.addEventListener("touchstart", (e) => {
       if (!e.touches.length) return;
       touchStartX = e.touches[0].clientX;
       touchStartY = e.touches[0].clientY;
     }, { passive: true });
-
     document.addEventListener("touchend", (e) => {
       if (!e.changedTouches.length) return;
       const dx = e.changedTouches[0].clientX - touchStartX;
       const dy = e.changedTouches[0].clientY - touchStartY;
-
       if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-        if (dx > 0 && touchStartX < 55 && !sidebar.classList.contains("open")) {
-          setSidebarOpen(true);
-        } else if (dx < 0 && sidebar.classList.contains("open")) {
-          setSidebarOpen(false);
-        }
+        if (dx > 0 && touchStartX < 55 && !sidebar.classList.contains("open")) setSidebarOpen(true);
+        else if (dx < 0 && sidebar.classList.contains("open")) setSidebarOpen(false);
       }
     }, { passive: true });
 
     modelSelect.value = state.mode || "auto";
-    modelSelect.addEventListener("change", () => {
-      state.mode = modelSelect.value;
-      saveState();
-    });
+    modelSelect.addEventListener("change", () => { state.mode = modelSelect.value; saveState(); });
 
     langSelect.value = normalizeLangCode(state.language);
     document.documentElement.lang = resolveSpeechLangCode();
     langSelect.addEventListener("change", () => {
       state.language = normalizeLangCode(langSelect.value);
       document.documentElement.lang = resolveSpeechLangCode();
-      if (recognition) {
-        recognition.lang = getSpeechLocale();
-      }
+      if (recognition) recognition.lang = getSpeechLocale();
       saveState();
     });
 
@@ -1336,11 +1183,7 @@
     newChatBtn.addEventListener("click", () => {
       stopSpeech(false);
       const id = "chat_" + Date.now();
-      state.chats[id] = {
-        id,
-        title: "Новий чат",
-        messages: []
-      };
+      state.chats[id] = { id, title: "Новий чат", messages: [] };
       state.activeChatId = id;
       saveState();
       renderAll();
@@ -1350,13 +1193,11 @@
     const BLOCKED_CHAT_MODEL_RE = /(smart-turn|whisper|aura-|nova-|bge-|embedding|resnet|distilbert|indictrans|m2m100|flux(?!-2)|lucid-origin|phoenix-1\.0|moondream)/i;
 
     const FALLBACK_MODELS = [
-      // Код
       { id: "qwen2.5-coder-32b-instruct", name: "Qwen 2.5 Coder 32B Instruct", provider: "Cloudflare", category: "code", task: "code", kind: "chat" },
       { id: "deepseek-v4.1-flash-1214", name: "DeepSeek V4.1 Flash 1214", provider: "Cloudflare", category: "code", task: "code", kind: "chat" },
       { id: "deepseek-v4.1-flash-1017", name: "DeepSeek V4.1 Flash 1017", provider: "Cloudflare", category: "code", task: "code", kind: "chat" },
       { id: "gpt-oss-120b", name: "GPT-OSS 120B", provider: "Cloudflare", category: "code", task: "code", kind: "chat" },
       { id: "gpt-oss-20b", name: "GPT-OSS 20B", provider: "Cloudflare", category: "code", task: "code", kind: "chat" },
-      // Текст
       { id: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", name: "Llama 3.3 70B Instruct FP8", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
       { id: "command-a-03-2025", name: "Command A 03-2025", provider: "Cohere", category: "text", task: "text_generation", kind: "chat" },
       { id: "openrouter/free", name: "OpenRouter Free", provider: "OpenRouter", category: "text", task: "text_generation", kind: "chat" },
@@ -1369,13 +1210,11 @@
       { id: "mistral-small-3.1-24b-instruct", name: "Mistral Small 3.1 24B", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
       { id: "clef-omni", name: "Clef Omni", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
       { id: "clef-flash", name: "Clef Flash", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
-      // Фото
       { id: "flux-2-klein-9b", name: "FLUX.2 Klein 9B", provider: "Cloudflare", category: "photo", task: "text_to_image", kind: "image" },
       { id: "flux-2-klein-4b", name: "FLUX.2 Klein 4B", provider: "Cloudflare", category: "photo", task: "text_to_image", kind: "image" },
       { id: "vasia-image-1.0", name: "vasia.image", provider: "Vasia", category: "photo", task: "image_generation", kind: "image", local: true },
       { id: "flux-2-dev", name: "FLUX.2 Dev", provider: "Cloudflare", category: "photo", task: "text_to_image", kind: "image" },
       { id: "HikariDawn/CodecOPSD-H3-Image", name: "CodecOPSD H3 Image", provider: "HF Space", category: "photo", task: "image_gen", kind: "video" },
-      // Відео
       { id: "Wan-AI/Wan2.1-T2V-1.3B", name: "Wan 2.1 T2V 1.3B", provider: "Hugging Face", category: "video", task: "text_to_video", kind: "video" },
       { id: "hugging-apps/SenseNova-Realita-V1.0", name: "SenseNova-Realita V1.0", provider: "HF Space", category: "video", task: "talking_video_speech", kind: "video" },
       { id: "Doubiiu/ToonCrafter", name: "ToonCrafter", provider: "HF Space", category: "video", task: "cartoon_video", kind: "video" },
@@ -1402,15 +1241,9 @@
       const task = String(item.task || "").toLowerCase();
       const id = String(item.id || "").toLowerCase();
       if (item.category) return item.category;
-      if (task.includes("video") || task.includes("frame") || task.includes("motion") || task.includes("swap") || task.includes("upscale") || id.includes("wan") || id.includes("ltx") || id.includes("minimax") || id.includes("seedance")) {
-        return "video";
-      }
-      if (task.includes("image") || task.includes("photo") || id.includes("flux") || id.includes("phoenix") || id.includes("lucid") || id.includes("moondream")) {
-        return "photo";
-      }
-      if (task.includes("code") || id.includes("coder") || id.includes("deepseek") || id.includes("gpt-oss")) {
-        return "code";
-      }
+      if (task.includes("video") || task.includes("frame") || task.includes("motion") || task.includes("swap") || task.includes("upscale") || id.includes("wan") || id.includes("ltx") || id.includes("minimax") || id.includes("seedance")) return "video";
+      if (task.includes("image") || task.includes("photo") || id.includes("flux") || id.includes("phoenix") || id.includes("lucid") || id.includes("moondream")) return "photo";
+      if (task.includes("code") || id.includes("coder") || id.includes("deepseek") || id.includes("gpt-oss")) return "code";
       return "text";
     }
 
@@ -1442,13 +1275,8 @@
         const cat = classifyModelCategory(m);
         if (activeModelCategory !== "all" && cat !== activeModelCategory) return false;
         if (!q) return true;
-        return (
-          String(m.name || "").toLowerCase().includes(q) ||
-          String(m.id || "").toLowerCase().includes(q) ||
-          String(m.provider || "").toLowerCase().includes(q)
-        );
+        return String(m.name || "").toLowerCase().includes(q) || String(m.id || "").toLowerCase().includes(q) || String(m.provider || "").toLowerCase().includes(q);
       });
-
       const counts = {
         all: catalogModels.length,
         code: catalogModels.filter((m) => classifyModelCategory(m) === "code").length,
@@ -1457,35 +1285,22 @@
         video: catalogModels.filter((m) => classifyModelCategory(m) === "video").length
       };
       modelsCountText.textContent = `Всього: ${counts.all} • Код: ${counts.code} • Текст: ${counts.text} • Фото: ${counts.photo} • Відео: ${counts.video}`;
-
       modelsListEl.innerHTML = "";
       if (filtered.length === 0) {
         modelsListEl.innerHTML = '<div style="color:#6b7280;font-size:14px;padding:12px;">Нічого не знайдено.</div>';
         return;
       }
-
       const catLabels = { code: "Код", text: "Текст", photo: "Фото", video: "Відео" };
       for (const m of filtered) {
         const cat = classifyModelCategory(m);
         const card = document.createElement("div");
         card.className = "model-card" + (selectedCustomModel === m.id ? " selected" : "");
-
         const left = document.createElement("div");
-        const title = document.createElement("div");
-        title.className = "model-card-title";
-        title.textContent = m.name || m.id;
-        const sub = document.createElement("div");
-        sub.className = "model-card-sub";
-        sub.textContent = `${m.provider || "AI"} • ${m.id}`;
-        left.appendChild(title);
-        left.appendChild(sub);
-
-        const badge = document.createElement("span");
-        badge.className = "model-card-badge";
-        badge.textContent = catLabels[cat] || cat;
-
-        card.appendChild(left);
-        card.appendChild(badge);
+        const title = document.createElement("div"); title.className = "model-card-title"; title.textContent = m.name || m.id;
+        const sub = document.createElement("div"); sub.className = "model-card-sub"; sub.textContent = `${m.provider || "AI"} • ${m.id}`;
+        left.appendChild(title); left.appendChild(sub);
+        const badge = document.createElement("span"); badge.className = "model-card-badge"; badge.textContent = catLabels[cat] || cat;
+        card.appendChild(left); card.appendChild(badge);
         card.addEventListener("click", () => {
           selectedCustomModel = m.id;
           state.selectedModel = m.id;
@@ -1503,9 +1318,7 @@
     function setModelsModalOpen(open) {
       modelsModalBackdrop.classList.toggle("open", open);
       modelsModalBackdrop.setAttribute("aria-hidden", String(!open));
-      if (open) {
-        renderModelsCatalog();
-      }
+      if (open) renderModelsCatalog();
     }
 
     async function loadRemoteModelsCatalog() {
@@ -1513,44 +1326,24 @@
         const res = await fetch("/api/models");
         if (!res.ok) return;
         const data = await res.json();
-        const merged = [];
-        const seen = new Set();
-
+        const merged = [], seen = new Set();
         const addItem = (item) => {
-          if (!item || !item.id || seen.has(item.id)) return;
-          if (BLOCKED_CHAT_MODEL_RE.test(item.id)) return;
+          if (!item || !item.id || seen.has(item.id) || BLOCKED_CHAT_MODEL_RE.test(item.id)) return;
           seen.add(item.id);
-          merged.push({
-            id: item.id,
-            name: item.name || item.id,
-            provider: item.provider || "Cloudflare",
-            task: item.task || "text_generation",
-            category: classifyModelCategory(item)
-          });
+          merged.push({ id: item.id, name: item.name || item.id, provider: item.provider || "Cloudflare", task: item.task || "text_generation", category: classifyModelCategory(item) });
         };
-
-        if (Array.isArray(data.cloudflare_models)) {
-          data.cloudflare_models.forEach(addItem);
-        }
-        if (Array.isArray(data.video_spaces)) {
-          data.video_spaces.forEach((s) => addItem({ ...s, provider: "HF Space" }));
-        }
+        if (Array.isArray(data.cloudflare_models)) data.cloudflare_models.forEach(addItem);
+        if (Array.isArray(data.video_spaces)) data.video_spaces.forEach((s) => addItem({ ...s, provider: "HF Space" }));
         const vasiaItem = FALLBACK_MODELS.find((m) => m.id === "vasia-image-1.0");
         if (vasiaItem) addItem(vasiaItem);
         FALLBACK_MODELS.forEach(addItem);
-
-        if (merged.length > 0) {
-          catalogModels = merged;
-          renderModelsCatalog();
-        }
+        if (merged.length > 0) { catalogModels = merged; renderModelsCatalog(); }
       } catch {}
     }
 
     openModelsBtn.addEventListener("click", () => setModelsModalOpen(true));
     closeModelsBtn.addEventListener("click", () => setModelsModalOpen(false));
-    modelsModalBackdrop.addEventListener("click", (e) => {
-      if (e.target === modelsModalBackdrop) setModelsModalOpen(false);
-    });
+    modelsModalBackdrop.addEventListener("click", (e) => { if (e.target === modelsModalBackdrop) setModelsModalOpen(false); });
     modelsSearchInput.addEventListener("input", renderModelsCatalog);
     modelsTabs.addEventListener("click", (e) => {
       const btn = e.target.closest(".models-tab");
@@ -1559,123 +1352,58 @@
       modelsTabs.querySelectorAll(".models-tab").forEach((t) => t.classList.toggle("active", t === btn));
       renderModelsCatalog();
     });
-
     loadRemoteModelsCatalog();
 
     imageInput.addEventListener("change", async () => {
       const file = imageInput.files && imageInput.files[0];
-      if (!file) {
-        pendingImageBase64 = null;
-        updateAttachmentUi();
-        updateLimitUi();
-        return;
-      }
-      try {
-        pendingImageBase64 = await optimizeImageFile(file);
-      } catch {
-        pendingImageBase64 = null;
-        alert("Не вдалося обробити фото.");
-      }
-      updateAttachmentUi();
-      updateLimitUi();
+      if (!file) { pendingImageBase64 = null; updateAttachmentUi(); updateLimitUi(); return; }
+      try { pendingImageBase64 = await optimizeImageFile(file); } catch { pendingImageBase64 = null; alert("Не вдалося обробити фото."); }
+      updateAttachmentUi(); updateLimitUi();
     });
 
     const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
-    let recognition = null;
-    let isRecognizing = false;
-
+    let recognition = null, isRecognizing = false;
     if (SpeechRecognitionCtor) {
       recognition = new SpeechRecognitionCtor();
       recognition.lang = getSpeechLocale();
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
-
-      recognition.onstart = () => {
-        isRecognizing = true;
-        recognition.lang = getSpeechLocale();
-        micBtn.classList.add("listening");
-        micBtn.textContent = "⏹";
-      };
-
+      recognition.onstart = () => { isRecognizing = true; recognition.lang = getSpeechLocale(); micBtn.classList.add("listening"); micBtn.textContent = "⏹"; };
       recognition.onresult = (event) => {
         const transcript = event.results?.[0]?.[0]?.transcript || "";
-        if (transcript) {
-          const current = messageInput.value.trim();
-          messageInput.value = current ? `${current} ${transcript}` : transcript;
-          updateLimitUi();
-        }
+        if (transcript) { const cur = messageInput.value.trim(); messageInput.value = cur ? `${cur} ${transcript}` : transcript; updateLimitUi(); }
       };
-
-      recognition.onerror = (event) => {
-        if (event.error === "not-allowed") {
-          alert("Доступ до мікрофона заблоковано в браузері.");
-        }
-      };
-
-      recognition.onend = () => {
-        isRecognizing = false;
-        micBtn.classList.remove("listening");
-        micBtn.textContent = "🎤";
-      };
+      recognition.onerror = (event) => { if (event.error === "not-allowed") alert("Доступ до мікрофона заблоковано в браузері."); };
+      recognition.onend = () => { isRecognizing = false; micBtn.classList.remove("listening"); micBtn.textContent = "🎤"; };
     }
-
     micBtn.addEventListener("click", () => {
-      if (!recognition) {
-        alert("Голосовий ввід не підтримується цим браузером.");
-        return;
-      }
-      if (isRecognizing) {
-        recognition.stop();
-      } else {
-        try {
-          recognition.lang = getSpeechLocale();
-          recognition.start();
-        } catch {}
-      }
+      if (!recognition) { alert("Голосовий ввід не підтримується цим браузером."); return; }
+      if (isRecognizing) recognition.stop();
+      else { try { recognition.lang = getSpeechLocale(); recognition.start(); } catch {} }
     });
 
     function renderChatList() {
       chatListEl.innerHTML = "";
-      const ids = Object.keys(state.chats).reverse();
-      for (const id of ids) {
+      for (const id of Object.keys(state.chats).reverse()) {
         const chat = state.chats[id];
         const item = document.createElement("div");
         item.className = "chat-item" + (id === state.activeChatId ? " active" : "");
-
         const titleEl = document.createElement("span");
         titleEl.className = "chat-title";
         titleEl.textContent = chat.title || "Чат";
-        titleEl.addEventListener("click", () => {
-          stopSpeech(false);
-          state.activeChatId = id;
-          saveState();
-          renderAll();
-          setSidebarOpen(false);
-        });
-
+        titleEl.addEventListener("click", () => { stopSpeech(false); state.activeChatId = id; saveState(); renderAll(); setSidebarOpen(false); });
         const delBtn = document.createElement("button");
-        delBtn.className = "del-btn";
-        delBtn.type = "button";
-        delBtn.textContent = "🗑";
-        delBtn.title = "Видалити чат";
+        delBtn.className = "del-btn"; delBtn.type = "button"; delBtn.textContent = "🗑"; delBtn.title = "Видалити чат";
         delBtn.addEventListener("click", (ev) => {
           ev.stopPropagation();
-          if (state.activeChatId === id) {
-            stopSpeech(false);
-          }
+          if (state.activeChatId === id) stopSpeech(false);
           delete state.chats[id];
           const remaining = Object.keys(state.chats);
-          if (remaining.length === 0) {
-            state = defaultState();
-          } else if (state.activeChatId === id) {
-            state.activeChatId = remaining[remaining.length - 1];
-          }
-          saveState();
-          renderAll();
+          if (remaining.length === 0) state = defaultState();
+          else if (state.activeChatId === id) state.activeChatId = remaining[remaining.length - 1];
+          saveState(); renderAll();
         });
-
-        item.appendChild(titleEl);
-        item.appendChild(delBtn);
+        item.appendChild(titleEl); item.appendChild(delBtn);
         chatListEl.appendChild(item);
       }
     }
@@ -1684,191 +1412,88 @@
       messagesEl.innerHTML = "";
       const activeChat = state.chats[state.activeChatId];
       if (!activeChat) return;
-
       activeChat.messages.forEach((msg, idx) => {
         const isThinkingPlaceholder = msg.role === "assistant" && msg.text === "Думаю...";
-
         if (msg.role === "assistant" && isThinkingPlaceholder) {
           const liveWrap = document.createElement("div");
           liveWrap.className = "thoughts-wrap live";
-          liveWrap.style.maxWidth = "92%";
-          liveWrap.style.alignSelf = "flex-start";
-          liveWrap.style.margin = "0";
-
+          liveWrap.style.maxWidth = "92%"; liveWrap.style.alignSelf = "flex-start"; liveWrap.style.margin = "0";
           const liveHeader = document.createElement("div");
-          liveHeader.className = "thoughts-toggle";
-          liveHeader.style.cursor = "default";
-          liveHeader.innerHTML =
-            '<span class="thoughts-live-label">🧠 Думки Васі — шукаю відповідь</span>' +
-            '<span class="thinking-dots"><span></span><span></span><span></span></span>';
-
-          liveWrap.appendChild(liveHeader);
-          messagesEl.appendChild(liveWrap);
-          return;
+          liveHeader.className = "thoughts-toggle"; liveHeader.style.cursor = "default";
+          liveHeader.innerHTML = '<span class="thoughts-live-label">🧠 Думки Васі — шукаю відповідь</span><span class="thinking-dots"><span></span><span></span><span></span></span>';
+          liveWrap.appendChild(liveHeader); messagesEl.appendChild(liveWrap); return;
         }
-
         if (msg.role === "assistant" && !isThinkingPlaceholder && msg.thoughts) {
           const tWrap = document.createElement("div");
           tWrap.className = "thoughts-wrap";
-          tWrap.style.maxWidth = "92%";
-          tWrap.style.alignSelf = "flex-start";
-          tWrap.style.margin = "0 0 -4px 0";
-
-          const tBtn = document.createElement("button");
-          tBtn.type = "button";
-          tBtn.className = "thoughts-toggle";
+          tWrap.style.maxWidth = "92%"; tWrap.style.alignSelf = "flex-start"; tWrap.style.margin = "0 0 -4px 0";
+          const tBtn = document.createElement("button"); tBtn.type = "button"; tBtn.className = "thoughts-toggle";
           tBtn.innerHTML = "<span>🧠 Думки Васі</span><span>▾</span>";
-
-          const tPanel = document.createElement("div");
-          tPanel.className = "thoughts-panel";
-          tPanel.textContent = msg.thoughts;
-
-          tBtn.addEventListener("click", () => {
-            const open = tWrap.classList.toggle("open");
-            tBtn.lastElementChild.textContent = open ? "▴" : "▾";
-          });
-
-          tWrap.appendChild(tBtn);
-          tWrap.appendChild(tPanel);
-          messagesEl.appendChild(tWrap);
+          const tPanel = document.createElement("div"); tPanel.className = "thoughts-panel"; tPanel.textContent = msg.thoughts;
+          tBtn.addEventListener("click", () => { const open = tWrap.classList.toggle("open"); tBtn.lastElementChild.textContent = open ? "▴" : "▾"; });
+          tWrap.appendChild(tBtn); tWrap.appendChild(tPanel); messagesEl.appendChild(tWrap);
         }
-
-        const bubble = document.createElement("div");
-        bubble.className = "msg " + msg.role;
-
+        const bubble = document.createElement("div"); bubble.className = "msg " + msg.role;
         if (msg.role === "assistant") {
-          const meta = document.createElement("div");
-          meta.className = "msg-meta";
-
-          const author = document.createElement("span");
-          author.className = "msg-author";
-          author.textContent = "Вася";
-          meta.appendChild(author);
-
-          const speakingBadge = document.createElement("span");
-          speakingBadge.className = "speaking-badge" + (speakingIndex === idx ? " active" : "");
-          speakingBadge.textContent = "🔊 Говорить...";
-          meta.appendChild(speakingBadge);
-
+          const meta = document.createElement("div"); meta.className = "msg-meta";
+          const author = document.createElement("span"); author.className = "msg-author"; author.textContent = "Вася"; meta.appendChild(author);
+          const speakingBadge = document.createElement("span"); speakingBadge.className = "speaking-badge" + (speakingIndex === idx ? " active" : ""); speakingBadge.textContent = "🔊 Говорить..."; meta.appendChild(speakingBadge);
           bubble.appendChild(meta);
         }
-
-        if (msg.image) {
-          const img = document.createElement("img");
-          img.src = msg.image;
-          img.alt = "Прикріплене фото";
-          bubble.appendChild(img);
-        }
-
+        if (msg.image) { const img = document.createElement("img"); img.src = msg.image; img.alt = "Прикріплене фото"; bubble.appendChild(img); }
         if (msg.text) {
           if (msg.role === "assistant" && typeof marked !== "undefined") {
             const bodyDiv = document.createElement("div");
             bodyDiv.innerHTML = marked.parse(msg.text);
-            wrapTablesForMobile(bodyDiv);
-            renderBookFractions(bodyDiv);
+            wrapTablesForMobile(bodyDiv); renderBookFractions(bodyDiv);
             bubble.appendChild(bodyDiv);
           } else {
-            const span = document.createElement("span");
-            span.textContent = msg.text;
-            bubble.appendChild(span);
+            const span = document.createElement("span"); span.textContent = msg.text; bubble.appendChild(span);
           }
         }
-
         if (msg.role === "assistant" && msg.videoUrl) {
-          const vid = document.createElement("video");
-          vid.src = msg.videoUrl;
-          vid.controls = true;
-          vid.playsInline = true;
-          vid.style.maxWidth = "100%";
-          vid.style.borderRadius = "10px";
-          vid.style.marginTop = "8px";
+          const vid = document.createElement("video"); vid.src = msg.videoUrl; vid.controls = true; vid.playsInline = true;
+          vid.style.maxWidth = "100%"; vid.style.borderRadius = "10px"; vid.style.marginTop = "8px";
           bubble.appendChild(vid);
         }
-
         if (msg.role === "assistant" && Array.isArray(msg.photos) && msg.photos.length > 0) {
-          const photosWrap = document.createElement("div");
-          photosWrap.className = "reply-photos";
+          const photosWrap = document.createElement("div"); photosWrap.className = "reply-photos";
           for (const item of msg.photos) {
-            const url = extractPhotoUrl(item);
-            if (!url) continue;
-            const pImg = document.createElement("img");
-            pImg.src = url;
-            pImg.alt = (typeof item === "object" && item && (item.alt || item.query)) || "Фото з Pixabay";
-            pImg.loading = "lazy";
-            photosWrap.appendChild(pImg);
+            const url = extractPhotoUrl(item); if (!url) continue;
+            const pImg = document.createElement("img"); pImg.src = url;
+            pImg.alt = (typeof item === "object" && item && (item.alt || item.query)) || "Фото";
+            pImg.loading = "lazy"; photosWrap.appendChild(pImg);
           }
-          if (photosWrap.childElementCount > 0) {
-            bubble.appendChild(photosWrap);
-          }
+          if (photosWrap.childElementCount > 0) bubble.appendChild(photosWrap);
         }
-
         if (msg.role === "assistant" && !isThinkingPlaceholder) {
-          const disclaimer = document.createElement("div");
-          disclaimer.className = "ai-disclaimer";
-          disclaimer.textContent = "Вася — це ШІ і може помилятися. Перевіряй важливі деталі.";
-          bubble.appendChild(disclaimer);
-
-          const actions = document.createElement("div");
-          actions.className = "msg-actions";
-
-          const copyBtn = document.createElement("button");
-          copyBtn.type = "button";
-          copyBtn.className = "msg-action-btn";
-          copyBtn.textContent = "📋 Копіювати";
+          const disclaimer = document.createElement("div"); disclaimer.className = "ai-disclaimer";
+          disclaimer.textContent = "Вася — це ШІ і може помилятися. Перевіряй важливі деталі."; bubble.appendChild(disclaimer);
+          const actions = document.createElement("div"); actions.className = "msg-actions";
+          const copyBtn = document.createElement("button"); copyBtn.type = "button"; copyBtn.className = "msg-action-btn"; copyBtn.textContent = "📋 Копіювати";
           copyBtn.addEventListener("click", () => copyMessageText(msg.text, copyBtn));
-
-          const likeBtn = document.createElement("button");
-          likeBtn.type = "button";
-          likeBtn.className = "msg-action-btn" + (msg.feedback === "like" ? " active-like" : "");
-          likeBtn.textContent = "👍";
-          likeBtn.addEventListener("click", () => {
-            msg.feedback = msg.feedback === "like" ? null : "like";
-            saveState();
-            renderMessages();
-          });
-
-          const dislikeBtn = document.createElement("button");
-          dislikeBtn.type = "button";
-          dislikeBtn.className = "msg-action-btn" + (msg.feedback === "dislike" ? " active-dislike" : "");
-          dislikeBtn.textContent = "👎";
-          dislikeBtn.addEventListener("click", () => {
-            msg.feedback = msg.feedback === "dislike" ? null : "dislike";
-            saveState();
-            renderMessages();
-          });
-
-          const speakBtn = document.createElement("button");
-          const isSpeakingThis = speakingIndex === idx;
-          speakBtn.type = "button";
-          speakBtn.className = "msg-action-btn" + (isSpeakingThis ? " active-speak" : "");
-          speakBtn.textContent = isSpeakingThis ? "⏹ Стоп" : "🔊 Звук";
+          const likeBtn = document.createElement("button"); likeBtn.type = "button"; likeBtn.className = "msg-action-btn" + (msg.feedback === "like" ? " active-like" : ""); likeBtn.textContent = "👍";
+          likeBtn.addEventListener("click", () => { msg.feedback = msg.feedback === "like" ? null : "like"; saveState(); renderMessages(); });
+          const dislikeBtn = document.createElement("button"); dislikeBtn.type = "button"; dislikeBtn.className = "msg-action-btn" + (msg.feedback === "dislike" ? " active-dislike" : ""); dislikeBtn.textContent = "👎";
+          dislikeBtn.addEventListener("click", () => { msg.feedback = msg.feedback === "dislike" ? null : "dislike"; saveState(); renderMessages(); });
+          const speakBtn = document.createElement("button"); const isSpeakingThis = speakingIndex === idx;
+          speakBtn.type = "button"; speakBtn.className = "msg-action-btn" + (isSpeakingThis ? " active-speak" : ""); speakBtn.textContent = isSpeakingThis ? "⏹ Стоп" : "🔊 Звук";
           speakBtn.addEventListener("click", () => toggleSpeakMessage(idx, msg.text));
-
-          actions.appendChild(copyBtn);
-          actions.appendChild(likeBtn);
-          actions.appendChild(dislikeBtn);
-          actions.appendChild(speakBtn);
+          actions.appendChild(copyBtn); actions.appendChild(likeBtn); actions.appendChild(dislikeBtn); actions.appendChild(speakBtn);
           bubble.appendChild(actions);
         }
-
         messagesEl.appendChild(bubble);
       });
-
       messagesEl.scrollTop = messagesEl.scrollHeight;
     }
 
     function renderAll() {
-      renderChatList();
-      renderMessages();
-      updateAttachmentUi();
-      updateLimitUi();
+      renderChatList(); renderMessages(); updateAttachmentUi(); updateLimitUi();
     }
 
     composerForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      if (isRecognizing && recognition) {
-        recognition.stop();
-      }
+      if (isRecognizing && recognition) recognition.stop();
       const text = messageInput.value.trim();
       const imageToSend = pendingImageBase64;
       if (!text && !imageToSend) return;
@@ -1882,32 +1507,18 @@
       }
 
       stopSpeech(false);
-
       const activeChat = state.chats[state.activeChatId];
-      if (activeChat.title === "Новий чат" && text) {
-        activeChat.title = text.slice(0, 32);
-      }
-
-      activeChat.messages.push({
-        role: "user",
-        text,
-        image: imageToSend || null
-      });
-
+      if (activeChat.title === "Новий чат" && text) activeChat.title = text.slice(0, 32);
+      activeChat.messages.push({ role: "user", text, image: imageToSend || null });
       const thinkingMsg = { role: "assistant", text: "Думаю...", photos: [], thoughts: "", feedback: null };
       activeChat.messages.push(thinkingMsg);
-      saveState();
-      renderAll();
+      saveState(); renderAll();
 
-      messageInput.value = "";
-      imageInput.value = "";
-      pendingImageBase64 = null;
-      updateAttachmentUi();
-      updateLimitUi();
+      messageInput.value = ""; imageInput.value = ""; pendingImageBase64 = null;
+      updateAttachmentUi(); updateLimitUi();
 
       const effectiveMode = resolveEffectiveMode(modelSelect.value, text, Boolean(imageToSend));
       const selectedLang = getSelectedLanguage();
-
       const chosenModelObj = catalogModels.find((m) => m.id === selectedCustomModel);
       const isVideoModelSelected = chosenModelObj && classifyModelCategory(chosenModelObj) === "video";
       const isVideoPrompt = /(створи відео|згенеруй відео|відео як|відео де|create video|generate video)/i.test(text);
@@ -1915,43 +1526,40 @@
       try {
         const isVasiaImageSelected = selectedCustomModel === "vasia-image-1.0";
         if (isVasiaImageSelected) {
-          let mod = null;
-          let importErr = "";
+          let mod = null, importErr = "";
           try {
-            mod = await import("./vasia.image.js?v=1");
+            mod = await import(`./vasia.image.js?v=${Date.now()}`);
           } catch (err) {
             importErr = (err && err.message) ? err.message : String(err);
           }
-          if (mod && typeof mod.renderVasiaImagePngDataUrl === "function") {
-            const out = await mod.renderVasiaImagePngDataUrl(text || "сонячний день, пагорби, ставок", 1024, 768);
-            thinkingMsg.text = `Намальовано локально (**vasia.image**). Можна одразу передати в Wan 2.2.`;
-            thinkingMsg.photos = [{ image_url: out.dataUrl, alt: text || "vasia.image" }];
-            thinkingMsg.thoughts = "• Локальний рендер SVG -> Canvas -> PNG\n• Без сервера та лімітів";
+          const renderFn = mod && (mod.renderVasiaImagePngDataUrl || mod.render || (mod.default && (mod.default.renderVasiaImagePngDataUrl || mod.default.render)));
+          if (typeof renderFn === "function") {
+            const rawOut = await renderFn({ prompt: text || "сонячний день, пагорби, ставок", image: imageToSend || null, width: 1024, height: 768 });
+            const pngUrl = typeof rawOut === "string" ? rawOut : (rawOut && rawOut.dataUrl);
+            if (pngUrl) {
+              thinkingMsg.text = "Намальовано локально (**vasia.image**). Можна одразу передати в Wan 2.2.";
+              thinkingMsg.photos = [{ image_url: pngUrl, alt: text || "vasia.image" }];
+              thinkingMsg.thoughts = "• Локальний рендер через vasia.image.js\n• Без сервера та лімітів";
+            } else {
+              thinkingMsg.text = "vasia.image.js не повернув зображення.";
+              thinkingMsg.photos = [];
+              thinkingMsg.thoughts = "• Порожній результат рендеру";
+            }
           } else {
             thinkingMsg.text = `Не вдалося завантажити \`./vasia.image.js\`: ${importErr || "експорт renderVasiaImagePngDataUrl не знайдено"}.`;
             thinkingMsg.photos = [];
             thinkingMsg.thoughts = `• Помилка імпорту ./vasia.image.js\n• ${importErr || "missing export"}`;
           }
-          saveState();
-          renderAll();
-          return;
+          saveState(); renderAll(); return;
         }
 
         if (isVideoModelSelected || isVideoPrompt) {
-          const videoModelId = isVideoModelSelected && !selectedCustomModel.includes("/")
-            ? "Wan-AI/Wan2.1-T2V-1.3B"
-            : (isVideoModelSelected ? selectedCustomModel : "Wan-AI/Wan2.1-T2V-1.3B");
+          const videoModelId = isVideoModelSelected && !selectedCustomModel.includes("/") ? "Wan-AI/Wan2.1-T2V-1.3B" : (isVideoModelSelected ? selectedCustomModel : "Wan-AI/Wan2.1-T2V-1.3B");
           const vController = new AbortController();
           const vTimer = setTimeout(() => vController.abort(), 75000);
           const vRes = await fetch("/api/video", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            signal: vController.signal,
-            body: JSON.stringify({
-              prompt: text || "cinematic video",
-              model: videoModelId,
-              image: imageToSend || null
-            })
+            method: "POST", headers: { "Content-Type": "application/json" }, signal: vController.signal,
+            body: JSON.stringify({ prompt: text || "cinematic video", model: videoModelId, image: imageToSend || null })
           }).finally(() => clearTimeout(vTimer));
           const vCt = vRes.headers.get("content-type") || "";
           if (vRes.ok && vCt.startsWith("video/")) {
@@ -1959,103 +1567,53 @@
             const vUrl = URL.createObjectURL(vBlob);
             thinkingMsg.videoUrl = vUrl;
             thinkingMsg.text = `Відео готове (${videoModelId}): [Завантажити MP4](${vUrl})`;
-            thinkingMsg.thoughts = `• Генерація відео через /api/video
-• Модель: ${videoModelId}`;
+            thinkingMsg.thoughts = `• Генерація відео через /api/video\n• Модель: ${videoModelId}`;
           } else {
             const vErrText = await vRes.text();
             let vErr = {};
             try { vErr = vErrText ? JSON.parse(vErrText) : {}; } catch {}
             const detail = (vErr.detail && (vErr.detail.error || vErr.detail.detail)) || vErr.error || vErrText.slice(0, 220) || `HTTP ${vRes.status}`;
             thinkingMsg.text = `Не вдалося згенерувати відео (${videoModelId}): ${detail}`;
-            thinkingMsg.thoughts = `• Спроба генерації відео через /api/video
-• Статус: ${vRes.status}`;
+            thinkingMsg.thoughts = `• Спроба генерації відео через /api/video\n• Статус: ${vRes.status}`;
           }
-          saveState();
-          renderAll();
-          return;
+          saveState(); renderAll(); return;
         }
 
         const chatModelToSend = (selectedCustomModel && !isVideoModelSelected) ? selectedCustomModel : null;
         const cController = new AbortController();
         const cTimer = setTimeout(() => cController.abort(), 45000);
         const res = await fetch("/api/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: cController.signal,
+          method: "POST", headers: { "Content-Type": "application/json" }, signal: cController.signal,
           body: JSON.stringify({
-            message: text,
-            model: chatModelToSend,
-            model_mode: effectiveMode,
-            web_mode: "auto",
-            language: selectedLang,
-            image: imageToSend,
-            client_id: state.clientId,
-            history: activeChat.messages.slice(-8, -1).map((m) => ({
-              role: m.role,
-              content: m.text || ""
-            }))
+            message: text, model: chatModelToSend, model_mode: effectiveMode, web_mode: "auto",
+            language: selectedLang, image: imageToSend, client_id: state.clientId,
+            history: activeChat.messages.slice(-8, -1).map((m) => ({ role: m.role, content: m.text || "" }))
           })
         }).finally(() => clearTimeout(cTimer));
         const rawText = await res.text();
         let data = {};
-        try {
-          data = rawText ? JSON.parse(rawText) : {};
-        } catch {
-          data = { error: rawText ? rawText.slice(0, 300) : `HTTP ${res.status}` };
-        }
-        const detailErr = data && data.detail && typeof data.detail === "object"
-          ? (data.detail.message || JSON.stringify(data.detail))
-          : (typeof data.detail === "string" ? data.detail : "");
-        const replyText =
-          data.reply ||
-          data.response ||
-          data.choices?.[0]?.message?.content ||
-          data.error ||
-          detailErr ||
-          (res.ok ? "Порожня відповідь від сервера." : `Помилка сервера (HTTP ${res.status}).`);
+        try { data = rawText ? JSON.parse(rawText) : {}; } catch { data = { error: rawText ? rawText.slice(0, 300) : `HTTP ${res.status}` }; }
+        const detailErr = data && data.detail && typeof data.detail === "object" ? (data.detail.message || JSON.stringify(data.detail)) : (typeof data.detail === "string" ? data.detail : "");
+        const replyText = data.reply || data.response || data.choices?.[0]?.message?.content || data.error || detailErr || (res.ok ? "Порожня відповідь від сервера." : `Помилка сервера (HTTP ${res.status}).`);
         const replyPhotos = Array.isArray(data.photos) ? data.photos : [];
         const didSearch = typeof data.used_search === "boolean" ? data.used_search : null;
 
         thinkingMsg.text = replyText;
         thinkingMsg.photos = replyPhotos;
-        thinkingMsg.thoughts =
-          typeof data.thoughts === "string" && data.thoughts.trim()
-            ? data.thoughts.trim()
-            : buildThoughtsTrace({
-                userText: text,
-                replyText,
-                photos: replyPhotos,
-                effectiveMode,
-                language: selectedLang,
-                hadImage: Boolean(imageToSend),
-                isError: !res.ok && !replyPhotos.length,
-                usedSearch: didSearch
-              });
+        thinkingMsg.thoughts = typeof data.thoughts === "string" && data.thoughts.trim()
+          ? data.thoughts.trim()
+          : buildThoughtsTrace({ userText: text, replyText, photos: replyPhotos, effectiveMode, language: selectedLang, hadImage: Boolean(imageToSend), isError: !res.ok && !replyPhotos.length, usedSearch: didSearch });
 
         if (typeof data.used === "number" && typeof data.limit === "number") {
-          state.usage = {
-            day: todayUtc(),
-            used: data.used,
-            limit: data.limit
-          };
+          state.usage = { day: todayUtc(), used: data.used, limit: data.limit };
         }
       } catch {
         thinkingMsg.text = "Не вдалося з'єднатися з сервером.";
         thinkingMsg.photos = [];
-        thinkingMsg.thoughts = buildThoughtsTrace({
-          userText: text,
-          replyText: "",
-          photos: [],
-          effectiveMode,
-          language: selectedLang,
-          hadImage: Boolean(imageToSend),
-          isError: true,
-          usedSearch: false
-        });
+        thinkingMsg.thoughts = buildThoughtsTrace({ userText: text, replyText: "", photos: [], effectiveMode, language: selectedLang, hadImage: Boolean(imageToSend), isError: true, usedSearch: false });
       }
 
-      saveState();
-      renderAll();
+      saveState(); renderAll();
     });
 
     renderAll();

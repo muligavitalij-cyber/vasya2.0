@@ -110,6 +110,37 @@ def _collect_cohere_keys() -> List[str]:
     return keys
 
 
+def _collect_gemini_keys() -> List[str]:
+    keys: List[str] = []
+    seen = set()
+
+    def add_key(val: Optional[str]) -> None:
+        if not val:
+            return
+        k = val.strip()
+        if k and k not in seen:
+            seen.add(k)
+            keys.append(k)
+
+    raw_list = os.getenv("GEMINI_API_KEYS", "")
+    for part in raw_list.split(","):
+        add_key(part)
+
+    add_key(os.getenv("GEMINI_API_KEY"))
+
+    numbered: List[tuple[int, str]] = []
+    for env_name, env_val in os.environ.items():
+        if env_name.startswith("GEMINI_API_KEY_"):
+            suffix = env_name.removeprefix("GEMINI_API_KEY_")
+            if suffix.isdigit():
+                numbered.append((int(suffix), env_val))
+
+    for _, env_val in sorted(numbered, key=lambda x: x[0]):
+        add_key(env_val)
+
+    return keys
+
+
 def build_providers() -> List[Dict[str, str]]:
     providers: List[Dict[str, str]] = []
 
@@ -156,6 +187,16 @@ def build_providers() -> List[Dict[str, str]]:
             "key": openrouter_key,
             "model": openrouter_model,
         })
+
+    gemini_model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
+    for idx, key in enumerate(_collect_gemini_keys(), start=1):
+        providers.append({
+            "name": f"gemini_{idx}",
+            "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+            "key": key,
+            "model": os.getenv(f"GEMINI_MODEL_{idx}", gemini_model).strip(),
+        })
+
 
     nvidia_key = os.getenv("NVIDIA_API_KEY", "").strip()
     if nvidia_key:
@@ -402,12 +443,19 @@ async def chat(request: Request):
                 headers["X-Title"] = "Vasya AI"
 
             chosen_model = provider["model"]
-            if req.model and provider == providers[0]:
+            if req.model:
                 req_m = str(req.model).strip()
-                if provider["name"].startswith("cloudflare") and not req_m.startswith("@cf/") and "/" not in req_m:
-                    chosen_model = req_m if req_m in cf_ids else provider["model"]
-                else:
+                is_or_model = req_m == "openrouter/free" or req_m.endswith(":free") or req_m.startswith("openrouter/")
+                is_gemini_model = req_m.startswith("gemini-")
+                if is_or_model and provider["name"] == "openrouter":
                     chosen_model = req_m
+                elif is_gemini_model and provider["name"].startswith("gemini_"):
+                    chosen_model = req_m
+                elif provider == providers[0] and not is_or_model and not is_gemini_model:
+                    if provider["name"].startswith("cloudflare") and not req_m.startswith("@cf/") and "/" not in req_m:
+                        chosen_model = req_m if req_m in cf_ids else provider["model"]
+                    else:
+                        chosen_model = req_m
 
             payload = {
                 "model": chosen_model,

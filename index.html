@@ -1200,7 +1200,21 @@
       { id: "gpt-oss-20b", name: "GPT-OSS 20B", provider: "Cloudflare", category: "code", task: "code", kind: "chat" },
       { id: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", name: "Llama 3.3 70B Instruct FP8", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
       { id: "command-a-03-2025", name: "Command A 03-2025", provider: "Cohere", category: "text", task: "text_generation", kind: "chat" },
-      { id: "openrouter/free", name: "OpenRouter Free", provider: "OpenRouter", category: "text", task: "text_generation", kind: "chat" },
+      { id: "openrouter/free", name: "OpenRouter Free (Auto)", provider: "OpenRouter", category: "text", task: "text_generation", kind: "chat" },
+      { id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash-Lite", provider: "Google AI Studio", category: "text", task: "text_generation", kind: "chat" },
+      { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash", provider: "Google AI Studio", category: "text", task: "text_generation", kind: "chat" },
+      { id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen", provider: "Google AI Studio", category: "text", task: "text_generation", kind: "chat" },
+      { id: "prime-intellect/intellect-4:free", name: "INTELLECT-4 (free)", provider: "OpenRouter", category: "code", task: "code", kind: "chat" },
+      { id: "z-ai/glm-5.3:free", name: "GLM 5.3 (free)", provider: "OpenRouter", category: "code", task: "code", kind: "chat" },
+      { id: "z-ai/glm-latest:free", name: "GLM Latest (free)", provider: "OpenRouter", category: "text", task: "text_generation", kind: "chat" },
+      { id: "recursive/flint-1.1:free", name: "Flint 1.1 (free)", provider: "OpenRouter", category: "code", task: "code", kind: "chat" },
+      { id: "nvidia/nemotron-3.5-super-vl:free", name: "Nemotron 3.5 Super VL (free)", provider: "OpenRouter", category: "text", task: "text_generation", kind: "chat" },
+      { id: "nvidia/nemotron-3.5-lightning:free", name: "Nemotron 3.5 Lightning (free)", provider: "OpenRouter", category: "text", task: "text_generation", kind: "chat" },
+      { id: "nvidia/nemotron-3-ultra:free", name: "Nemotron 3 Ultra (free)", provider: "OpenRouter", category: "code", task: "code", kind: "chat" },
+      { id: "nvidia/nemotron-3-nano-omni:free", name: "Nemotron 3 Nano Omni (free)", provider: "OpenRouter", category: "text", task: "text_generation", kind: "chat" },
+      { id: "google/gemma-4-26b-a4b:free", name: "Gemma 4 26B A4B (free)", provider: "OpenRouter", category: "text", task: "text_generation", kind: "chat" },
+      { id: "google/gemma-4-31b:free", name: "Gemma 4 31B (free)", provider: "OpenRouter", category: "text", task: "text_generation", kind: "chat" },
+      { id: "liquid/lfm3-1.7b:free", name: "LFM3-1.7B (free)", provider: "OpenRouter", category: "text", task: "text_generation", kind: "chat" },
       { id: "meta/llama-3.3-70b-instruct", name: "Llama 3.3 70B Instruct", provider: "NVIDIA NIM", category: "text", task: "text_generation", kind: "chat" },
       { id: "qwen3.8-27b", name: "Qwen 3.8 27B", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
       { id: "glm-5.3", name: "GLM 5.3", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
@@ -1259,7 +1273,7 @@
     }
 
     const staleModel = state.selectedModel || (["auto", "study", "fast", "smart", "pro"].includes(state.mode) ? null : state.mode);
-    if (staleModel && (BLOCKED_CHAT_MODEL_RE.test(staleModel) || staleModel.includes("/"))) {
+    if (staleModel && BLOCKED_CHAT_MODEL_RE.test(staleModel)) {
       state.selectedModel = null;
       state.mode = "auto";
       modelSelect.value = "auto";

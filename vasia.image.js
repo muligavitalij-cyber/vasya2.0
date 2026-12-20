@@ -342,8 +342,24 @@
     };
   }
 
-  window.VasyaImageEngine = {
+  async function renderVasiaImagePngDataUrl(optionsOrPrompt, maybeImage, maybeWidth, maybeHeight) {
+    const options =
+      typeof optionsOrPrompt === "string"
+        ? {
+            prompt: optionsOrPrompt,
+            image: maybeImage || null,
+            width: maybeWidth || 768,
+            height: maybeHeight || 512,
+          }
+        : (optionsOrPrompt || {});
+
+    const result = await render(options);
+    return result.dataUrl;
+  }
+
+  const engineApi = {
     render,
+    renderVasiaImagePngDataUrl,
     searchMedia,
     parsePlanWithLLM,
     detectIntent,
@@ -351,4 +367,10 @@
     applyPixelate,
     applyAnimeStyle,
   };
+
+  window.VasyaImageEngine = engineApi;
+  window.renderVasiaImagePngDataUrl = renderVasiaImagePngDataUrl;
 })();
+
+export { render as renderVasyaImage, renderVasiaImagePngDataUrl };
+export default window.VasyaImageEngine;

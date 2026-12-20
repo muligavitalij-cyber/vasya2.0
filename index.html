@@ -639,6 +639,52 @@
       white-space: nowrap;
     }
 
+
+    .model-card-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+    .model-brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1px solid #e5e7eb;
+      background: #ffffff;
+      box-shadow: 0 1px 2px rgba(17,24,39,0.04);
+    }
+    .model-brand-icon svg {
+      width: 18px;
+      height: 18px;
+      display: block;
+    }
+    .active-model-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      color: #111827;
+      font-weight: 600;
+      max-width: 60%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .active-model-pill svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
     .send-btn {
       background: #2563eb;
       color: #ffffff;
@@ -674,6 +720,7 @@
   </header>
   <div class="limit-bar">
     <span id="limitRemainingText">Ліміт: 250 / 250</span>
+    <span id="activeModelBadge" class="active-model-pill" title="Активна модель">Авто</span>
     <span id="requestEstimateBadge" class="tier-badge">Малий • 1 од.</span>
   </div>
 
@@ -1160,7 +1207,7 @@
     }, { passive: true });
 
     modelSelect.value = state.mode || "auto";
-    modelSelect.addEventListener("change", () => { state.mode = modelSelect.value; saveState(); });
+    modelSelect.addEventListener("change", () => { state.mode = modelSelect.value; saveState(); updateActiveModelBadge(); });
 
     langSelect.value = normalizeLangCode(state.language);
     document.documentElement.lang = resolveSpeechLangCode();
@@ -1364,6 +1411,116 @@
       modelSelect.value = state.mode;
     }
 
+
+    const BRAND_LOGOS = {
+      google: {
+        label: "Google",
+        bg: "#ffffff",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.5-1.14 2.77-2.4 3.62v3.01h3.88c2.27-2.09 3.54-5.17 3.54-9.77z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.01c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.21v3.1C3.18 21.3 7.26 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.28c-.24-.72-.38-1.49-.38-2.28s.14-1.56.38-2.28V6.62H1.21A11.97 11.97 0 0 0 0 12c0 1.93.46 3.76 1.21 5.38l4.07-3.1z"/><path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0 7.26 0 3.18 2.7 1.21 6.62l4.07 3.1c.95-2.85 3.6-4.97 6.72-4.97z"/></svg>'
+      },
+      gemini: {
+        label: "Gemini",
+        bg: "#f0f7ff",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gemGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4285F4"/><stop offset="55%" stop-color="#9B72CB"/><stop offset="100%" stop-color="#D96570"/></linearGradient></defs><path fill="url(#gemGrad)" d="M12 2c.7 4.9 3.1 7.3 8 8-4.9.7-7.3 3.1-8 8-.7-4.9-3.1-7.3-8-8 4.9-.7 7.3-3.1 8-8z"/></svg>'
+      },
+      deepseek: {
+        label: "DeepSeek",
+        bg: "#eff6ff",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#1d4ed8"/><path fill="#ffffff" d="M7.2 14.4c1.6 2.1 4.6 2.6 6.9 1.3 1.4-.8 2.3-2.2 2.4-3.7-1.1.7-2.4.7-3.6.1-1.3-.7-2-2-1.8-3.4-1.5.4-2.8 1.5-3.4 3-.4.9-.4 1.9-.5 2.7z"/><circle cx="16.2" cy="8.4" r="1.4" fill="#93c5fd"/></svg>'
+      },
+      qwen: {
+        label: "Qwen",
+        bg: "#f5f3ff",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5" fill="none" stroke="#6d28d9" stroke-width="2.2"/><circle cx="12" cy="12" r="3.2" fill="#7c3aed"/></svg>'
+      },
+      openai: {
+        label: "OpenAI",
+        bg: "#f0fdf4",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#059669" stroke-width="2.2"/><circle cx="12" cy="12" r="3" fill="#059669"/></svg>'
+      },
+      meta: {
+        label: "Meta",
+        bg: "#eff6ff",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="#0668E1" stroke-width="2.4" stroke-linecap="round" d="M3.5 15.5c0-4.2 2.4-7 4.6-7 2 0 3.3 2.1 3.9 3.5.6-1.4 1.9-3.5 3.9-3.5 2.2 0 4.6 2.8 4.6 7 0 1.5-.8 2.5-1.9 2.5-1.3 0-2.2-1.3-3.5-3.4-1.3 2.1-2.2 3.4-3.5 3.4-1.3 0-2.2-1.3-3.5-3.4-1.3 2.1-2.2 3.4-3.5 3.4-1.1 0-1-1-1-2.5z"/></svg>'
+      },
+      mistral: {
+        label: "Mistral",
+        bg: "#fff7ed",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="4" height="4" fill="#f97316"/><rect x="16" y="5" width="4" height="4" fill="#ea580c"/><rect x="4" y="10" width="4" height="4" fill="#ea580c"/><rect x="10" y="10" width="4" height="4" fill="#f97316"/><rect x="16" y="10" width="4" height="4" fill="#c2410c"/><rect x="4" y="15" width="4" height="4" fill="#c2410c"/><rect x="16" y="15" width="4" height="4" fill="#f97316"/></svg>'
+      },
+      glm: {
+        label: "GLM",
+        bg: "#eef2ff",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="#4f46e5"/><path fill="#ffffff" d="M8 12.5h8M12 8v9"/></svg>'
+      },
+      kimi: {
+        label: "Kimi",
+        bg: "#ecfeff",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#0891b2"/><circle cx="15" cy="9.5" r="5.5" fill="#ecfeff"/></svg>'
+      },
+      cloudflare: {
+        label: "Cloudflare",
+        bg: "#fff7ed",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#f38020" d="M17.8 17.5H6.5a3.7 3.7 0 0 1-.4-7.4 5.5 5.5 0 0 1 10.7-1.6 3.5 3.5 0 0 1 3.4 3.5 3.5 3.5 0 0 1-2.4 5.5z"/></svg>'
+      },
+      hf: {
+        label: "Hugging Face",
+        bg: "#fefce8",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="#fde047" stroke="#ca8a04" stroke-width="1.3"/><circle cx="8.8" cy="10.2" r="1.4" fill="#111827"/><circle cx="15.2" cy="10.2" r="1.4" fill="#111827"/><path fill="none" stroke="#111827" stroke-width="1.8" stroke-linecap="round" d="M8 14.5c1.2 1.8 6.8 1.8 8 0"/></svg>'
+      },
+      vasia: {
+        label: "Vasya",
+        bg: "#eff6ff",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="6" fill="#2563eb"/><path fill="#ffffff" d="M7.5 8.5 12 16l4.5-7.5h-2.4L12 12.4 9.9 8.5z"/></svg>'
+      }
+    };
+
+    function resolveBrandKey(modelObjOrId) {
+      const id = String((typeof modelObjOrId === "string" ? modelObjOrId : (modelObjOrId && (modelObjOrId.id || modelObjOrId.name))) || "").toLowerCase();
+      if (id.includes("gemini")) return "gemini";
+      if (id.includes("gemma") || id.includes("google/")) return "google";
+      if (id.includes("deepseek")) return "deepseek";
+      if (id.includes("qwen")) return "qwen";
+      if (id.includes("gpt") || id.includes("openai")) return "openai";
+      if (id.includes("llama") || id.includes("meta-") || id.includes("muse-")) return "meta";
+      if (id.includes("mistral") || id.includes("nemochonk") || id.includes("dolphin")) return "mistral";
+      if (id.includes("glm") || id.includes("zai-org")) return "glm";
+      if (id.includes("kimi") || id.includes("moonshot")) return "kimi";
+      if (id.includes("vasia")) return "vasia";
+      if (id.includes("cloudflare") || id.includes("clef")) return "cloudflare";
+      return "hf";
+    }
+
+    function makeBrandBadgeEl(modelObjOrId) {
+      const key = resolveBrandKey(modelObjOrId);
+      const info = BRAND_LOGOS[key] || BRAND_LOGOS.hf;
+      const box = document.createElement("span");
+      box.className = "model-brand-icon";
+      box.style.background = info.bg;
+      box.title = info.label;
+      box.innerHTML = info.svg;
+      return box;
+    }
+
+    function updateActiveModelBadge() {
+      const badge = document.getElementById("activeModelBadge");
+      if (!badge) return;
+      const val = modelSelect.value || "auto";
+      const found = catalogModels.find((m) => m.id === val);
+      const label = found ? (found.name || found.id) : (modelSelect.options[modelSelect.selectedIndex]?.text || val);
+      badge.innerHTML = "";
+      if (!["auto", "study", "fast", "smart", "pro"].includes(val) || val.includes("gemma") || val.includes("gemini")) {
+        const key = resolveBrandKey(found || val);
+        const info = BRAND_LOGOS[key] || BRAND_LOGOS.hf;
+        const wrap = document.createElement("span");
+        wrap.innerHTML = info.svg;
+        if (wrap.firstElementChild) badge.appendChild(wrap.firstElementChild);
+      }
+      const txt = document.createElement("span");
+      txt.textContent = label;
+      badge.appendChild(txt);
+    }
+
     function renderModelsCatalog() {
       const q = (modelsSearchInput.value || "").trim().toLowerCase();
       const filtered = catalogModels.filter((m) => {
@@ -1390,10 +1547,13 @@
         const cat = classifyModelCategory(m);
         const card = document.createElement("div");
         card.className = "model-card" + (selectedCustomModel === m.id ? " selected" : "");
-        const left = document.createElement("div");
+        const left = document.createElement("div"); left.className = "model-card-left";
+        const iconEl = makeBrandBadgeEl(m);
+        const textCol = document.createElement("div"); textCol.style.minWidth = "0";
         const title = document.createElement("div"); title.className = "model-card-title"; title.textContent = m.name || m.id;
-        const sub = document.createElement("div"); sub.className = "model-card-sub"; sub.textContent = `${m.provider || "AI"} • ${m.id}`;
-        left.appendChild(title); left.appendChild(sub);
+        const sub = document.createElement("div"); sub.className = "model-card-sub"; sub.textContent = `${BRAND_LOGOS[resolveBrandKey(m)]?.label || m.provider || "AI"} • ${m.id}`;
+        textCol.appendChild(title); textCol.appendChild(sub);
+        left.appendChild(iconEl); left.appendChild(textCol);
         const badge = document.createElement("span"); badge.className = "model-card-badge"; badge.textContent = catLabels[cat] || cat;
         card.appendChild(left); card.appendChild(badge);
         card.addEventListener("click", () => {
@@ -1403,6 +1563,7 @@
           modelSelect.value = m.id;
           state.mode = m.id;
           saveState();
+          updateActiveModelBadge();
           renderModelsCatalog();
           setModelsModalOpen(false);
         });
@@ -1583,7 +1744,7 @@
     }
 
     function renderAll() {
-      renderChatList(); renderMessages(); updateAttachmentUi(); updateLimitUi();
+      renderChatList(); renderMessages(); updateAttachmentUi(); updateLimitUi(); updateActiveModelBadge();
     }
 
     composerForm.addEventListener("submit", async (e) => {

@@ -79,6 +79,108 @@ class VideoRequest(BaseModel):
     fps: Optional[int] = None
 
 
+
+HF_TEXT_MODEL_CATALOG: List[Dict[str, Any]] = [
+    {"id": "google/gemma-4-31B-it", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "google/gemma-4-31B", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "google/gemma-4-26B-A4B-it", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "google/gemma-4-26B-A4B-it-qat-q4_0-gguf", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "google/gemma-4-12B-it", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "google/gemma-4-12B", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "google/gemma-4-12b-it-qat-q4_0-gguf", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "google/gemma-4-E4B", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "google/gemma-4-E2B-it", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "google/gemma-3-4b-it", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "google/functiongemma-270m-it", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "google/cellgemma-e4b", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "litert-community/gemma-4-E4B-it-litert-lm", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "litert-community/Gemma3-1B-IT", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "unsloth/gemma-4-26B-A4B-it-GGUF", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "HauhauCS/Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "HauhauCS/Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-MTP", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "deepseek-ai/DeepSeek-V4.1-Flash", "provider": "Hugging Face", "task": "code", "multimodal": True},
+    {"id": "deepseek-ai/DeepSeek-V4.1-Flash-1017", "provider": "Hugging Face", "task": "code", "multimodal": True},
+    {"id": "deepseek-ai/DeepSeek-V4.1-Flash-1214", "provider": "Hugging Face", "task": "code", "multimodal": True},
+    {"id": "deepseek-ai/DeepSeek-V4-Flash", "provider": "Hugging Face", "task": "code", "multimodal": False},
+    {"id": "deepseek-ai/DeepSeek-V4-Pro", "provider": "Hugging Face", "task": "code", "multimodal": False},
+    {"id": "deepseek-ai/DeepSeek-V4-Pro-Base", "provider": "Hugging Face", "task": "code", "multimodal": False},
+    {"id": "Qwen/Qwen4-35B-A3B", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "Qwen/Qwen4-35B-A3B-FP8", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "Qwen/Qwen3.8-27B", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "Qwen/Qwen3.8-Flash-Next", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "Qwen/Qwen3.6-35B-A3B", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "Qwen/Qwen3.5-9B", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "Qwen/Qwen3.5-4B", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "Qwen/Qwen3.5-2.5B", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "Qwen/Qwen3-Coder-30B-A3B-Instruct", "provider": "Hugging Face", "task": "code", "multimodal": False},
+    {"id": "Qwen/Qwen3-VL-8B-Instruct", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "Qwen/Qwen3-4B-Instruct-2507", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "Qwen/Qwen2.5-Coder-7B-Instruct-GGUF", "provider": "Hugging Face", "task": "code", "multimodal": False},
+    {"id": "mistralai/Mistral-Small-4-119B-2603", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "mistralai/NemoChonk-Nano-95B-A7B-Preview", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "mistralai/NemoChonk-Flash-422B-A24B-Preview", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "zai-org/GLM-5.3", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "zai-org/GLM-5.3-Flash", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "moonshotai/Kimi-K3", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "moonshotai/Kimi-K3.1-Pro", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "PrimeIntellect/INTELLECT-4", "provider": "Hugging Face", "task": "code", "multimodal": False},
+    {"id": "Amazon-FMR/Ergo", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "Cloudflare/clef", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "Cloudflare/clef-2", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "perplexity-ai/hydra-1-flash", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "openai/gpt-oss-120b", "provider": "Hugging Face", "task": "code", "multimodal": False},
+    {"id": "openai/gpt-oss-20b", "provider": "Hugging Face", "task": "code", "multimodal": False},
+    {"id": "meta-llama/Meta-Llama-3-8B", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "meta-llama/Meta-Llama-3-8B-Instruct", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "meta-llama/Llama-3.1-8B-Instruct", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "meta-llama/Llama-3.2-3B-Instruct", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "meta-llama/Llama-3.2-1B-Instruct", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "inclusionAI/LingSante-3.1-flash", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "inclusionAI/Ling-3.2-flash", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "meta-models/Muse-Spark-Open-816B-A42B", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "meta-models/Muse-Glimmer-1.5-30B", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "openbmb/MiniCPM5-15B-A2.5B", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "ServiceNow-AI/Apriel-Agent-26B-A4B-Preview", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "dphn/Dolphin-Mistral-24B-Venice-Edition", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "allenai/Olmo-Research-Preview-72B-A4B-Base", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "LiquidAI/LFM3-Omni-2B-GGUF", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "LiquidAI/LFM3-1.7B-GGUF", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "LiquidAI/d1-omni-600M", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "XHToken/Spark-X2.6-4B", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "nvidia/Qwen4-35B-A3B-NVFP4", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "unsloth/Qwen4-35B-A3B-GGUF", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "unsloth/DeepSeek-V4.1-Flash-1214-GGUF", "provider": "Hugging Face", "task": "code", "multimodal": True},
+    {"id": "unsloth/Qwen3.8-27B-GGUF", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "unsloth/Qwen3.8-Flash-Next-GGUF", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "huihui-ai/Huihy-Qwen3.8-Flash-Next-abliterated-v2-GGUF", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "huihui-ai/Huihythos-9B-Claude-Mythos-5-1M-abliterated-GGUF", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "OBLITERATUS/Qwen3.8-27B-OBLITERATED", "provider": "Hugging Face", "task": "text_generation", "multimodal": True},
+    {"id": "dealagnai/DeepSeek-V4.1-Flash-1017-UNCENSORED-FP8", "provider": "Hugging Face", "task": "code", "multimodal": True},
+    {"id": "AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-GGUF", "provider": "Hugging Face", "task": "code", "multimodal": True},
+    {"id": "Shockem/Qwen4-35B-A3B-Uncensored-NVFP4-Basalt", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "localhost-pl/Bocian-35B-A3B", "provider": "Hugging Face", "task": "text_generation", "multimodal": False},
+    {"id": "merve/DeepSeek-V4.1-Flash-1214-GGUF", "provider": "Hugging Face", "task": "code", "multimodal": True},
+]
+
+def _collect_hf_tokens() -> List[str]:
+    keys: List[str] = []
+    seen = set()
+
+    def add_key(val: Optional[str]) -> None:
+        if not val:
+            return
+        k = val.strip()
+        if k and k not in seen:
+            seen.add(k)
+            keys.append(k)
+
+    for idx in range(1, 6):
+        add_key(os.getenv(f"HF_TOKEN_{idx}"))
+    add_key(os.getenv("HF_TOKEN"))
+    return keys
+
 def _collect_cohere_keys() -> List[str]:
     keys: List[str] = []
     seen = set()
@@ -147,7 +249,6 @@ def build_providers() -> List[Dict[str, str]]:
     cf_model = os.getenv("CLOUDFLARE_MODEL", "@cf/meta/llama-3.3-70b-instruct-fp8-fast").strip()
     cohere_model = os.getenv("COHERE_MODEL", "command-a-03-2025").strip()
     openrouter_model = os.getenv("OPENROUTER_MODEL", "openrouter/free").strip()
-    nvidia_model = os.getenv("NVIDIA_MODEL", "meta/llama-3.3-70b-instruct").strip()
 
     raw_cf = os.getenv("CLOUDFLARE_ACCOUNTS", "").strip()
     if raw_cf:
@@ -198,13 +299,14 @@ def build_providers() -> List[Dict[str, str]]:
         })
 
 
-    nvidia_key = os.getenv("NVIDIA_API_KEY", "").strip()
-    if nvidia_key:
+
+    hf_default_model = os.getenv("HF_MODEL", "google/gemma-4-31B-it").strip()
+    for idx, token in enumerate(_collect_hf_tokens(), start=1):
         providers.append({
-            "name": "nvidia_nim",
-            "url": "https://integrate.api.nvidia.com/v1/chat/completions",
-            "key": nvidia_key,
-            "model": nvidia_model,
+            "name": f"huggingface_{idx}",
+            "url": "https://router.huggingface.co/v1/chat/completions",
+            "key": token,
+            "model": os.getenv(f"HF_MODEL_{idx}", hf_default_model).strip(),
         })
 
     return providers
@@ -262,11 +364,15 @@ async def list_models(task: Optional[str] = None) -> Dict[str, Any]:
     if task:
         cf_models = [m for m in cf_models if m["task"] == task]
         video_spaces = [s for s in video_spaces if s["task"] == task]
+    hf_models = [m for m in HF_TEXT_MODEL_CATALOG if "medgemma" not in m["id"].lower()]
+    if task:
+        hf_models = [m for m in hf_models if m["task"] == task]
     return {
         "chat_providers": [
             {"name": p["name"], "model": p["model"]} for p in providers
         ],
         "cloudflare_models": cf_models,
+        "hf_text_models": hf_models,
         "video_spaces": video_spaces,
     }
 
@@ -450,6 +556,8 @@ async def chat(request: Request):
                 if is_or_model and provider["name"] == "openrouter":
                     chosen_model = req_m
                 elif is_gemini_model and provider["name"].startswith("gemini_"):
+                    chosen_model = req_m
+                elif "/" in req_m and provider["name"].startswith("huggingface_"):
                     chosen_model = req_m
                 elif provider == providers[0] and not is_or_model and not is_gemini_model:
                     if provider["name"].startswith("cloudflare") and not req_m.startswith("@cf/") and "/" not in req_m:

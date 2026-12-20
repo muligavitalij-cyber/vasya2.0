@@ -194,6 +194,11 @@ async def health() -> Dict[str, Any]:
         "video_configured": bool(os.getenv("HF_TOKEN", "").strip() or os.getenv("VIDEO_API_URL", "").strip()),
         "external_video_api_configured": bool(os.getenv("VIDEO_API_URL", "").strip()),
         "video_model": WAN_SPACE_MODEL,
+        "media_search_configured": {
+            "unsplash": bool(os.getenv("UNSPLASH_ACCESS_KEY", "").strip()),
+            "pixabay": bool(os.getenv("PIXABAY_API_KEY", "").strip()),
+            "wikimedia": True,
+        },
         "cloudflare_catalog_count": len(CLOUDFLARE_MODEL_CATALOG),
         "video_catalog_count": len(VIDEO_SPACE_CATALOG),
         "total_catalog_count": len(CLOUDFLARE_MODEL_CATALOG) + len(VIDEO_SPACE_CATALOG),
@@ -215,6 +220,97 @@ async def list_models(task: Optional[str] = None) -> Dict[str, Any]:
         "cloudflare_models": cf_models,
         "video_spaces": video_spaces,
     }
+
+
+@app.post("/api/media/search")
+async def media_search(request: Request):
+    try:
+        raw = await request.json()
+    except Exception:
+        raw = {}
+
+    queries = raw.get("queries") or []
+    if isinstance(queries, str):
+        queries = [queries]
+    queries = [str(q).strip() for q in queries if str(q).strip()][:3]
+    if not queries:
+        return {"photos": [], "sources": []}
+
+    kind = str(raw.get("kind") or "scene").strip().lower()
+    if kind in ("edit", "recolor", "anime", "pixel"):
+        return {"photos": [], "sources": [], "skipped": kind}
+
+    unsplash_key = os.getenv("UNSPLASH_ACCESS_KEY", "").strip()
+    pixabay_key = os.getenv("PIXABAY_API_KEY", "").strip()
+    photos: List[Dict[str, Any]] = []
+    sources = set()
+
+    async with httpx.AsyncClient(timeout=12.0) as client:
+        for q in queries:
+            if unsplash_key:
+                try:
+                    r = await client.get(
+                        "https://api.unsplash.com/search/photos",
+                        params={"query": q, "per_page": 3, "orientation": "landscape"},
+                        headers={"Authorization": f"Client-ID {unsplash_key}"},
+                    )
+                    if r.status_code == 200:
+                        for item in (r.json().get("results") or []):
+                            urls = item.get("urls") or {}
+                            url = urls.get("regular") or urls.get("full") or ""
+                            if url and (item.get("width") or 0) >= 600:
+                                photos.append({"image_url": url, "source": "unsplash", "query": q})
+                                sources.add("unsplash")
+                except Exception:
+                    pass
+
+            if pixabay_key:
+                try:
+                    r = await client.get(
+                        "https://pixabay.com/api/",
+                        params={"key": pixabay_key, "q": q, "image_type": "photo", "per_page": 3, "safesearch": "true"},
+                    )
+                    if r.status_code == 200:
+                        for item in (r.json().get("hits") or []):
+                            url = item.get("largeImageURL") or item.get("webformatURL") or ""
+                            if url and (item.get("imageWidth") or 0) >= 600:
+                                photos.append({"image_url": url, "source": "pixabay", "query": q})
+                                sources.add("pixabay")
+                except Exception:
+                    pass
+
+            if not photos:
+                try:
+                    r = await client.get(
+                        "https://commons.wikimedia.org/w/api.php",
+                        params={
+                            "action": "query",
+                            "generator": "search",
+                            "gsrnamespace": 6,
+                            "gsrsearch": q,
+                            "gsrlimit": 3,
+                            "prop": "imageinfo",
+                            "iiprop": "url|size|mime",
+                            "format": "json",
+                        },
+                        headers={"User-Agent": "VasyaAI/2.1 (mobile-web)"},
+                    )
+                    if r.status_code == 200:
+                        pages = ((r.json().get("query") or {}).get("pages") or {}).values()
+                        for page in pages:
+                            infos = page.get("imageinfo") or []
+                            if not infos:
+                                continue
+                            info = infos[0]
+                            mime = str(info.get("mime") or "")
+                            url = info.get("url") or ""
+                            if mime.startswith("image/") and "svg" not in mime and url and (info.get("width") or 0) >= 600:
+                                photos.append({"image_url": url, "source": "wikimedia", "query": q})
+                                sources.add("wikimedia")
+                except Exception:
+                    pass
+
+    return {"photos": photos[:9], "sources": sorted(sources)}
 
 
 @app.post("/api/chat")

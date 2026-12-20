@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-app = FastAPI(title="Vasya Backend Proxy", version="2.6.0")
+app = FastAPI(title="Vasya Backend Proxy", version="2.6.1")
 
 app.add_middleware(
     CORSMiddleware,
@@ -180,7 +180,15 @@ async def vasia_image_module():
     js_path = Path(__file__).resolve().parent / "vasia.image.js"
     if not js_path.exists():
         raise HTTPException(status_code=404, detail="vasia.image.js not found")
-    return FileResponse(js_path, media_type="application/javascript; charset=utf-8")
+    return FileResponse(
+        js_path,
+        media_type="application/javascript; charset=utf-8",
+        headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "Pragma": "no-cache",
+            "Expires": "0",
+        },
+    )
 
 
 @app.get("/health")

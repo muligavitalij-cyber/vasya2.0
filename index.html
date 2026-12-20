@@ -3,343 +3,1888 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Вася AI</title>
+  <title>Вася AI 2.1.70</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <style>
-    :root {
-      --bg: #0f1117;
-      --panel: #171a23;
-      --panel-2: #1f2430;
-      --text: #eef1f7;
-      --muted: #98a2b3;
-      --accent: #4f8cff;
-      --accent-2: #2f6ce5;
-      --border: #2a3140;
-      --danger: #ef4444;
-      --ok: #22c55e;
-    }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      margin: 0; padding: 0; height: 100%;
-      background: var(--bg); color: var(--text);
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #ffffff;
+      color: #111827;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
     }
-    .app {
-      display: flex; flex-direction: column; height: 100dvh; max-width: 900px; margin: 0 auto;
+
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 10px 10px;
+      background: #f9fafb;
+      border-bottom: 1px solid #e5e7eb;
     }
-    header {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--border);
+    .icon-btn, .pill-btn {
+      background: #ffffff;
+      color: #111827;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 14px;
+      cursor: pointer;
+      white-space: nowrap;
     }
-    .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; }
-    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
-    .controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    select, button {
-      background: var(--panel-2); color: var(--text);
-      border: 1px solid var(--border); border-radius: 10px;
-      padding: 7px 10px; font-size: 13px;
+    .icon-btn.listening {
+      background: #fee2e2;
+      border-color: #ef4444;
+      color: #991b1b;
     }
-    button.primary {
-      background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600;
+    .model-select, .lang-select {
+      min-width: 0;
+      background: #ffffff;
+      color: #111827;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      padding: 8px 8px;
+      font-size: 13px;
     }
-    button.primary:active { background: var(--accent-2); }
-    button:disabled { opacity: 0.55; }
-    main {
-      flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px;
+    .model-select {
+      flex: 1.2;
+      max-width: 170px;
+    }
+    .lang-select {
+      flex: 0.9;
+      max-width: 122px;
+    }
+
+    .limit-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 12px;
+      background: #f3f4f6;
+      border-bottom: 1px solid #e5e7eb;
+      font-size: 12px;
+      color: #4b5563;
+    }
+    .tier-badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #ffffff;
+      color: #111827;
+      border: 1px solid #d1d5db;
+      font-weight: 600;
+    }
+
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 24, 39, 0.35);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 30;
+    }
+    .backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 80%;
+      max-width: 320px;
+      background: #ffffff;
+      border-right: 1px solid #e5e7eb;
+      transform: translateX(-100%);
+      transition: transform 0.22s ease;
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+    }
+    .sidebar.open {
+      transform: translateX(0);
+    }
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-bottom: 1px solid #e5e7eb;
+      background: #f9fafb;
+    }
+    .chat-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .chat-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      cursor: pointer;
+      font-size: 14px;
+      color: #111827;
+    }
+    .chat-item.active {
+      background: #eff6ff;
+      border-color: #93c5fd;
+    }
+    .chat-title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+    }
+    .del-btn {
+      background: transparent;
+      border: none;
+      color: #6b7280;
+      font-size: 15px;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+
+    .messages {
+      flex: 1;
+      padding: 14px 12px 96px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+      background: #ffffff;
     }
     .msg {
-      max-width: 88%; padding: 10px 13px; border-radius: 14px; line-height: 1.45;
-      font-size: 14.5px; white-space: pre-wrap; word-break: break-word;
+      max-width: 92%;
+      min-width: 0;
+      padding: 11px 14px;
+      border-radius: 14px;
+      line-height: 1.55;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      font-size: 15px;
     }
     .msg.user {
-      align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px;
+      align-self: flex-end;
+      background: #e8f0fe;
+      color: #111827;
+      border: 1px solid #c7dafc;
+      white-space: pre-wrap;
     }
     .msg.assistant {
-      align-self: flex-start; background: var(--panel-2); border: 1px solid var(--border);
-      border-bottom-left-radius: 4px;
+      align-self: flex-start;
+      background: #f9fafb;
+      color: #111827;
+      border: 1px solid #e5e7eb;
+      white-space: normal;
+      overflow-x: hidden;
     }
-    .msg video, .msg img {
-      display: block; max-width: 100%; border-radius: 10px; margin-top: 8px; background: #000;
+    .msg-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 12px;
     }
-    .meta {
-      font-size: 11px; color: var(--muted); margin-top: 5px;
+    .msg-author {
+      font-weight: 700;
+      color: #1d4ed8;
     }
-    .preview-bar {
-      display: none; align-items: center; gap: 8px;
-      padding: 8px 14px; background: var(--panel); border-top: 1px solid var(--border);
-      font-size: 12px; color: var(--muted);
+    .speaking-badge {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #1e40af;
+      font-weight: 600;
+      animation: speakPulse 1.2s infinite ease-in-out;
     }
-    .preview-bar.show { display: flex; }
-    .preview-bar img { width: 38px; height: 38px; object-fit: cover; border-radius: 6px; }
-    footer {
-      padding: 10px 12px; background: var(--panel); border-top: 1px solid var(--border);
-      display: flex; flex-direction: column; gap: 8px;
+    .speaking-badge.active {
+      display: inline-flex;
     }
-    .row { display: flex; gap: 8px; align-items: flex-end; }
-    textarea {
-      flex: 1; resize: none; min-height: 42px; max-height: 120px;
-      background: var(--panel-2); color: var(--text);
-      border: 1px solid var(--border); border-radius: 12px;
-      padding: 10px 12px; font-size: 14.5px; font-family: inherit;
+    @keyframes speakPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
     }
-    .subrow {
-      display: flex; align-items: center; justify-content: space-between;
-      font-size: 12px; color: var(--muted); gap: 8px; flex-wrap: wrap;
+
+    .thoughts-wrap {
+      margin: 4px 0 8px;
+      border: 1px solid #dbe4f0;
+      background: #f1f5f9;
+      border-radius: 10px;
+      overflow: hidden;
     }
-    label.check { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+    .thoughts-wrap.live {
+      border-color: #93c5fd;
+      background: #eff6ff;
+    }
+    .thoughts-toggle {
+      width: 100%;
+      background: transparent;
+      border: none;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+    }
+    .thoughts-live-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #1d4ed8;
+    }
+    .thinking-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .thinking-dots span {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #2563eb;
+      animation: dotBounce 1.1s infinite ease-in-out;
+    }
+    .thinking-dots span:nth-child(2) {
+      animation-delay: 0.18s;
+    }
+    .thinking-dots span:nth-child(3) {
+      animation-delay: 0.36s;
+    }
+    @keyframes dotBounce {
+      0%, 80%, 100% {
+        transform: translateY(0);
+        opacity: 0.35;
+      }
+      40% {
+        transform: translateY(-4px);
+        opacity: 1;
+      }
+    }
+    .thoughts-panel {
+      display: none;
+      padding: 7px 10px 8px;
+      border-top: 1px dashed #cbd5e1;
+      font-size: 12px;
+      line-height: 1.45;
+      color: #475569;
+      white-space: pre-line;
+    }
+    .thoughts-wrap.open .thoughts-panel {
+      display: block;
+    }
+
+    .msg.assistant > div,
+    .msg.assistant p,
+    .msg.assistant li,
+    .msg.assistant h1,
+    .msg.assistant h2,
+    .msg.assistant h3,
+    .msg.assistant h4 {
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .msg.assistant > :first-child {
+      margin-top: 0;
+    }
+    .msg.assistant > :last-child {
+      margin-bottom: 0;
+    }
+    .msg.assistant h1,
+    .msg.assistant h2,
+    .msg.assistant h3,
+    .msg.assistant h4 {
+      margin: 12px 0 6px;
+      line-height: 1.3;
+      color: #111827;
+    }
+    .msg.assistant h2 { font-size: 18px; }
+    .msg.assistant h3 { font-size: 16px; }
+    .msg.assistant p {
+      margin: 0 0 8px;
+    }
+    .msg.assistant ul,
+    .msg.assistant ol {
+      margin: 4px 0 10px;
+      padding-left: 20px;
+    }
+    .msg.assistant li {
+      margin-bottom: 4px;
+    }
+    .msg.assistant code {
+      background: #eef2f7;
+      color: #111827;
+      padding: 2px 5px;
+      border-radius: 6px;
+      font-size: 13.5px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .msg.assistant pre {
+      background: #f3f4f6;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      padding: 10px;
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      margin: 8px 0;
+    }
+    .msg.assistant pre code {
+      background: transparent;
+      padding: 0;
+      overflow-wrap: normal;
+      word-break: normal;
+    }
+    .table-scroll-wrap {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      margin: 8px 0;
+      border-radius: 8px;
+    }
+    .msg.assistant table {
+      width: max-content;
+      min-width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .msg.assistant th,
+    .msg.assistant td {
+      border: 1px solid #d1d5db;
+      padding: 7px 10px;
+      text-align: left;
+      white-space: nowrap;
+    }
+    .msg.assistant th {
+      background: #f3f4f6;
+    }
+    .msg img {
+      display: block;
+      max-width: 220px;
+      max-height: 220px;
+      border-radius: 10px;
+      margin-bottom: 6px;
+      border: 1px solid #e5e7eb;
+    }
+    .msg.assistant .reply-photos {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .msg.assistant .reply-photos img {
+      max-width: 100%;
+      width: 100%;
+      max-height: 280px;
+      object-fit: cover;
+      margin-bottom: 0;
+    }
+
+    .ai-disclaimer {
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px dashed #d1d5db;
+      font-size: 11.5px;
+      color: #6b7280;
+    }
+    .msg-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .msg-action-btn {
+      background: #ffffff;
+      color: #374151;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 4px 9px;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .msg-action-btn.active-like {
+      background: #dcfce7;
+      border-color: #4ade80;
+      color: #166534;
+      font-weight: 600;
+    }
+    .msg-action-btn.active-dislike {
+      background: #fee2e2;
+      border-color: #f87171;
+      color: #991b1b;
+      font-weight: 600;
+    }
+    .msg-action-btn.active-speak {
+      background: #dbeafe;
+      border-color: #60a5fa;
+      color: #1d4ed8;
+      font-weight: 600;
+    }
+
+    .book-frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      line-height: 1.05;
+      margin: 0 2px;
+      font-size: 0.88em;
+    }
+    .book-frac-num {
+      padding: 0 3px 1px 3px;
+      border-bottom: 1.5px solid currentColor;
+    }
+    .book-frac-den {
+      padding: 1px 3px 0 3px;
+    }
+
+    .composer-wrap {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #f9fafb;
+      border-top: 1px solid #e5e7eb;
+      z-index: 15;
+    }
+    .attachment-bar {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px 0;
+      font-size: 12px;
+      color: #374151;
+    }
+    .attachment-bar.active {
+      display: flex;
+    }
+    .attachment-bar img {
+      width: 34px;
+      height: 34px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid #d1d5db;
+    }
+    .clear-att-btn {
+      background: #ffffff;
+      color: #dc2626;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 2px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .composer {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 12px;
+    }
+    .composer input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      background: #ffffff;
+      color: #111827;
+      border: 1px solid #d1d5db;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 15px;
+      outline: none;
+    }
+    .composer input[type="text"]:focus {
+      border-color: #2563eb;
+    }
+
+    .models-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 24, 39, 0.45);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 60;
+    }
+    .models-modal-backdrop.open {
+      display: flex;
+    }
+    .models-modal {
+      width: 100%;
+      max-width: 680px;
+      max-height: 82dvh;
+      background: #ffffff;
+      border-radius: 18px 18px 0 0;
+      border-top: 1px solid #e5e7eb;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .models-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      background: #f9fafb;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    .models-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 12px;
+      min-height: 54px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border-bottom: 1px solid #e5e7eb;
+      background: #ffffff;
+      flex-shrink: 0;
+    }
+    .models-tab {
+      background: #f3f4f6;
+      color: #374151;
+      border: 1px solid #d1d5db;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .models-tab.active {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #2563eb;
+    }
+    .models-search-wrap {
+      padding: 8px 12px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    .models-search {
+      width: 100%;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 14px;
+      outline: none;
+    }
+    .models-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .model-card {
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: #f9fafb;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .model-card.selected {
+      background: #eff6ff;
+      border-color: #2563eb;
+    }
+    .model-card-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #111827;
+      overflow-wrap: anywhere;
+    }
+    .model-card-sub {
+      font-size: 12px;
+      color: #6b7280;
+      margin-top: 2px;
+    }
+    .model-card-badge {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      color: #374151;
+      white-space: nowrap;
+    }
+
+
+    .model-card-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+    .model-brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1px solid #e5e7eb;
+      background: #ffffff;
+      box-shadow: 0 1px 2px rgba(17,24,39,0.04);
+    }
+    .model-brand-icon svg {
+      width: 18px;
+      height: 18px;
+      display: block;
+    }
+    .active-model-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      color: #111827;
+      font-weight: 600;
+      max-width: 60%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .active-model-pill svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+
+    .send-btn {
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 13px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
-  <div class="app">
-    <header>
-      <div class="brand"><span class="dot"></span>Вася AI</div>
-      <div class="controls">
-        <select id="modelSelect" title="Модель">
-          <option value="Upsampler/LTX-2.5">LTX 2.5 (Відео + Звук)</option>
-          <option value="kandinskylab/Kandinsky-6.0-Pro-Distill-5s">Kandinsky 6.0 Pro (Відео + Звук)</option>
-          <option value="Ridinthatjawn/Wan_2.2_I2V_14B_Custom_Lora">Wan 2.2 I2V 14B (Фото → Відео)</option>
-          <option value="google/gemma-4-31B-it">Gemma 4 31B (Чат)</option>
-          <option value="deepseek-ai/DeepSeek-V4.1-Flash">DeepSeek V4.1 Flash (Код)</option>
-          <option value="openrouter/free">OpenRouter Free (Чат)</option>
-        </select>
-        <button id="clearBtn" type="button">Очистити</button>
-      </div>
-    </header>
+  <header class="top-bar">
+    <button id="openSidebarBtn" class="icon-btn" type="button" aria-label="Відкрити чати">☰</button>
+    <select id="modelSelect" class="model-select" aria-label="Вибір режиму або моделі">
+      <option value="auto">Авто (ланцюжок)</option>
+      <option value="study">Навчання / ДЗ</option>
+      <option value="fast">Швидкий</option>
+      <option value="smart">Смарт</option>
+      <option value="pro">Про</option>
+    </select>
+    <button id="openModelsBtn" class="pill-btn" type="button" onclick="window.__openVasyaModels && window.__openVasyaModels()" title="Каталог моделей">🧩 Моделі</button>
+    <select id="langSelect" class="lang-select" aria-label="Вибір мови">
+      <option value="auto">🌐 Авто</option>
+      <option value="uk">🇺🇦 Українська</option>
+      <option value="en">🇬🇧 English</option>
+      <option value="pl">🇵🇱 Polski</option>
+      <option value="de">🇩🇪 Deutsch</option>
+      <option value="es">🇪🇸 Español</option>
+    </select>
+    <button id="newChatBtn" class="pill-btn" type="button">+ Новий</button>
+  </header>
+  <div class="limit-bar">
+    <span id="limitRemainingText">Ліміт: 250 / 250</span>
+    <span id="activeModelBadge" class="active-model-pill" title="Активна модель">Авто</span>
+    <span id="requestEstimateBadge" class="tier-badge">Малий • 1 од.</span>
+  </div>
 
-    <main id="chat"></main>
+  <div id="backdrop" class="backdrop"></div>
 
-    <div id="previewBar" class="preview-bar">
-      <img id="previewImg" alt="preview" />
-      <span id="previewName">Фото прикріплено</span>
-      <button id="removeImgBtn" type="button">✕</button>
+  <aside id="sidebar" class="sidebar" aria-label="Історія чатів">
+    <div class="sidebar-header">
+      <strong>Чати Васі</strong>
+      <button id="closeSidebarBtn" class="icon-btn" type="button" aria-label="Закрити">✕</button>
     </div>
+    <div id="chatList" class="chat-list"></div>
+  </aside>
 
-    <footer>
-      <div class="row">
-        <input id="fileInput" type="file" accept="image/*" hidden />
-        <button id="attachBtn" type="button" title="Прикріпити фото">📎</button>
-        <textarea id="promptInput" rows="1" placeholder="Напиши запит або промпт для відео зі звуком..."></textarea>
-        <button id="sendBtn" class="primary" type="button">Надіслати</button>
+  <main id="messages" class="messages"></main>
+
+  <div class="composer-wrap">
+    <div id="attachmentBar" class="attachment-bar">
+      <img id="attachmentThumb" alt="Прев'ю фото" />
+      <span>Фото підготовлено для розбору</span>
+      <button id="clearAttachmentBtn" class="clear-att-btn" type="button">Прибрати</button>
+    </div>
+    <form id="composerForm" class="composer">
+      <label class="icon-btn" for="imageInput" title="Додати фото">+</label>
+      <input id="imageInput" type="file" accept="image/*" hidden />
+      <button id="micBtn" class="icon-btn" type="button" title="Голосовий ввід" aria-label="Голосовий ввід">🎤</button>
+      <input id="messageInput" type="text" placeholder="Напиши або надиктуй Васі..." autocomplete="off" />
+      <button id="sendBtn" class="send-btn" type="submit">Надіслати</button>
+    </form>
+  </div>
+
+  <div id="modelsModalBackdrop" class="models-modal-backdrop" aria-hidden="true">
+    <div class="models-modal" role="dialog" aria-label="Каталог моделей Васі">
+      <div class="models-modal-header">
+        <div>
+          <strong>Каталог моделей</strong>
+          <div id="modelsCountText" style="font-size:12px;color:#6b7280;">Завантаження...</div>
+        </div>
+        <button id="closeModelsBtn" class="icon-btn" type="button" aria-label="Закрити каталог">✕</button>
       </div>
-      <div class="subrow">
-        <label class="check">
-          <input id="audioToggle" type="checkbox" checked />
-          Генерувати відео зі звуком (<code>with_audio</code>)
-        </label>
-        <span id="statusText">Готово</span>
+      <div id="modelsTabs" class="models-tabs">
+        <button class="models-tab active" data-cat="all" type="button">Усі</button>
+        <button class="models-tab" data-cat="code" type="button">Код</button>
+        <button class="models-tab" data-cat="text" type="button">Текст</button>
+        <button class="models-tab" data-cat="photo" type="button">Фото</button>
+        <button class="models-tab" data-cat="video" type="button">Відео</button>
       </div>
-    </footer>
+      <div class="models-search-wrap">
+        <input id="modelsSearchInput" class="models-search" type="text" placeholder="Пошук моделі або провайдера..." />
+      </div>
+      <div id="modelsList" class="models-list"></div>
+    </div>
   </div>
 
   <script>
-    const chatEl = document.getElementById("chat");
+    const STORAGE_KEY = "vasya_ai_2_5_1_chats";
+    const DAILY_LIMIT = 250;
+    const COSTS = { small: 1, medium: 3, large: 10 };
+
+    const VOICE_BY_LANG = {
+      uk: "uk-UA-OstapNeural",
+      en: "en-US-GuyNeural",
+      pl: "pl-PL-MarekNeural",
+      de: "de-DE-ConradNeural",
+      es: "es-ES-AlvaroNeural"
+    };
+
+    const SPEECH_LOCALE_BY_LANG = {
+      uk: "uk-UA",
+      en: "en-US",
+      pl: "pl-PL",
+      de: "de-DE",
+      es: "es-ES"
+    };
+
+    const LARGE_RE = /(великий код|напиши код|напиши програму|напиши сайт|напиши скрипт|твір|есе|велике есе|доповідь|реферат|з нуля|архітектур|детальний розбір|повний код|багато коду)/i;
+    const MEDIUM_RE = /(поясни|інформац|порівняй|приклади|як працює|зроби план|короткий код|фрагмент коду|виправ помилку|чому|навіщо|задача|дз|домашка|розв'яжи|розвяжи)/i;
+    const STUDY_AUTO_RE = /(дз|домашн|домашка|задач|розв'яжи|розвяжи|обчисли|спрости|рівняння|дріб|дроби|формул|поясни тему|підготуй до)/i;
+
+    const sidebar = document.getElementById("sidebar");
+    const backdrop = document.getElementById("backdrop");
+    const openSidebarBtn = document.getElementById("openSidebarBtn");
+    const closeSidebarBtn = document.getElementById("closeSidebarBtn");
+    const newChatBtn = document.getElementById("newChatBtn");
     const modelSelect = document.getElementById("modelSelect");
-    const promptInput = document.getElementById("promptInput");
-    const sendBtn = document.getElementById("sendBtn");
-    const clearBtn = document.getElementById("clearBtn");
-    const attachBtn = document.getElementById("attachBtn");
-    const fileInput = document.getElementById("fileInput");
-    const previewBar = document.getElementById("previewBar");
-    const previewImg = document.getElementById("previewImg");
-    const previewName = document.getElementById("previewName");
-    const removeImgBtn = document.getElementById("removeImgBtn");
-    const audioToggle = document.getElementById("audioToggle");
-    const statusText = document.getElementById("statusText");
+    const langSelect = document.getElementById("langSelect");
+    const chatListEl = document.getElementById("chatList");
+    const messagesEl = document.getElementById("messages");
+    const composerForm = document.getElementById("composerForm");
+    const messageInput = document.getElementById("messageInput");
+    const imageInput = document.getElementById("imageInput");
+    const micBtn = document.getElementById("micBtn");
+    const attachmentBar = document.getElementById("attachmentBar");
+    const attachmentThumb = document.getElementById("attachmentThumb");
+    const clearAttachmentBtn = document.getElementById("clearAttachmentBtn");
+    const limitRemainingText = document.getElementById("limitRemainingText");
+    const requestEstimateBadge = document.getElementById("requestEstimateBadge");
 
-    const VIDEO_MODELS = new Set([
-      "Upsampler/LTX-2.5",
-      "kandinskylab/Kandinsky-6.0-Pro-Distill-5s",
-      "Ridinthatjawn/Wan_2.2_I2V_14B_Custom_Lora"
-    ]);
-    const DEFAULT_AUDIO_VIDEO_MODEL = "Upsampler/LTX-2.5";
-
-    let history = [];
-    let attachedImage = null;
-
-    function addMessage(role, text, extra = {}) {
-      const div = document.createElement("div");
-      div.className = `msg ${role}`;
-      if (text) div.textContent = text;
-
-      if (extra.imageUrl) {
-        const img = document.createElement("img");
-        img.src = extra.imageUrl;
-        img.alt = "attachment";
-        div.appendChild(img);
-      }
-      if (extra.videoUrl) {
-        const video = document.createElement("video");
-        video.src = extra.videoUrl;
-        video.controls = true;
-        video.playsInline = true;
-        video.autoplay = false;
-        video.muted = false;
-        div.appendChild(video);
-      }
-      if (extra.meta) {
-        const meta = document.createElement("div");
-        meta.className = "meta";
-        meta.textContent = extra.meta;
-        div.appendChild(meta);
-      }
-      chatEl.appendChild(div);
-      chatEl.scrollTop = chatEl.scrollHeight;
-      return div;
+    if (typeof marked !== "undefined") {
+      marked.setOptions({ breaks: true, gfm: true });
     }
 
-    function looksLikeVideoPrompt(text) {
-      const t = (text || "").toLowerCase();
-      return /(згенеруй відео|створи відео|зроби відео|відео зі звуком|generate video|create video)/i.test(t);
+    let state = loadState();
+    let pendingImageBase64 = null;
+    let speakingIndex = null;
+    let activeAudioEl = null;
+    let activeAudioUrl = null;
+    let speechSessionId = 0;
+
+    function todayUtc() {
+      return new Date().toISOString().slice(0, 10);
     }
 
-    async function loadModels() {
+    function normalizeLangCode(lang) {
+      const clean = String(lang || "auto").trim().toLowerCase();
+      if (clean === "auto") return "auto";
+      const base = clean.split("-")[0];
+      return VOICE_BY_LANG[base] ? base : "auto";
+    }
+
+    function getSelectedLanguage() {
+      const fromSelect = langSelect && langSelect.value;
+      const fromState = state && state.language;
+      return normalizeLangCode(fromSelect || fromState || "auto");
+    }
+
+    function resolveSpeechLangCode() {
+      const selected = getSelectedLanguage();
+      if (selected !== "auto") return selected;
+      const navBase = String(navigator.language || "uk").slice(0, 2).toLowerCase();
+      return VOICE_BY_LANG[navBase] ? navBase : "uk";
+    }
+
+    function getVoiceForSelectedLanguage() {
+      return VOICE_BY_LANG[resolveSpeechLangCode()] || "uk-UA-OstapNeural";
+    }
+
+    function getSpeechLocale() {
+      return SPEECH_LOCALE_BY_LANG[resolveSpeechLangCode()] || "uk-UA";
+    }
+
+    function defaultState() {
+      const firstId = "chat_" + Date.now();
+      return {
+        clientId: "u_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now().toString(36),
+        activeChatId: firstId,
+        mode: "auto",
+        language: "auto",
+        usage: { day: todayUtc(), used: 0, limit: DAILY_LIMIT },
+        chats: {
+          [firstId]: {
+            id: firstId,
+            title: "Новий чат",
+            messages: [
+              {
+                role: "assistant",
+                text: "Привіт! Я Вася AI 2.1.70. Додав режим **Навчання / ДЗ**, голосовий ввід мікрофоном, живіше озвучування і акуратнішу роботу з фото задач.",
+                photos: [],
+                thoughts: "• Готовий приймати запити, фото та голос.",
+                feedback: null
+              }
+            ]
+          }
+        }
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        if (!parsed.chats || !parsed.activeChatId || !parsed.chats[parsed.activeChatId]) {
+          return defaultState();
+        }
+        if (!parsed.clientId) {
+          parsed.clientId = "u_" + Math.random().toString(36).slice(2, 10);
+        }
+        parsed.language = normalizeLangCode(parsed.language);
+        if (!parsed.usage || parsed.usage.day !== todayUtc()) {
+          parsed.usage = { day: todayUtc(), used: 0, limit: DAILY_LIMIT };
+        }
+        return parsed;
+      } catch {
+        return defaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {}
+    }
+
+    function buildThoughtsTrace({ userText, replyText, photos, effectiveMode, language, hadImage, isError, usedSearch }) {
+      const lines = [];
+      lines.push(`• Режим роботи: ${effectiveMode || "auto"}`);
+      lines.push(`• Мова відповіді: ${language || "auto"}`);
+      if (hadImage) lines.push("• Розглядаю прикріплене фото");
+      const lower = String(userText || "").toLowerCase();
+      const photoList = Array.isArray(photos) ? photos : [];
+
+      if (/фото|картинк|зображен|покаж|скин|photo|image/i.test(lower) || photoList.length > 0) {
+        lines.push(photoList.length > 0 ? `• Підтягнуто фото: ${photoList.length}` : "• Фото за запитом не знайдено");
+      }
+
+      if (usedSearch === true) {
+        lines.push("• Перевіряв дані через вебпошук");
+      } else if (usedSearch === false && /новин|курс|погод|сьогодні|2026|хто такий|що таке|де |коли |скільки /i.test(lower)) {
+        lines.push("• Вебпошук не повернув нових даних для цього запиту");
+      }
+
+      if (isError) {
+        lines.push("• Зв'язок із сервером перервався або повернув помилку");
+      } else if (!replyText || /порожня відповідь/i.test(replyText)) {
+        lines.push("• Не вдалося сформувати текстову відповідь");
+      } else {
+        lines.push("• Розібрався із запитом і підготував відповідь");
+      }
+      return lines.join("\n");
+    }
+
+    function extractPhotoUrl(item) {
+      if (!item) return "";
+      if (typeof item === "string") return item.trim();
+      if (typeof item === "object") {
+        return String(item.image_url || item.url || item.webformatURL || item.largeImageURL || item.previewURL || "").trim();
+      }
+      return "";
+    }
+
+    function stopSpeech(shouldRender = true) {
+      speechSessionId += 1;
+      if (activeAudioEl) {
+        try { activeAudioEl.pause(); activeAudioEl.currentTime = 0; } catch {}
+        activeAudioEl = null;
+      }
+      if (activeAudioUrl) {
+        try { URL.revokeObjectURL(activeAudioUrl); } catch {}
+        activeAudioUrl = null;
+      }
+      if ("speechSynthesis" in window) {
+        try { window.speechSynthesis.cancel(); } catch {}
+      }
+      speakingIndex = null;
+      if (shouldRender) renderMessages();
+    }
+
+    function cleanForSpeech(rawText) {
+      return String(rawText || "")
+        .replace(/```[\s\S]*?```/g, " блок коду ")
+        .replace(/[*_`~#<>|]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function pickBrowserVoiceForLang(langCode) {
+      if (!("speechSynthesis" in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      const base = String(langCode || "uk").toLowerCase();
+      const locale = String(SPEECH_LOCALE_BY_LANG[base] || "uk-UA").toLowerCase();
+      return (
+        voices.find((v) => v.lang && v.lang.toLowerCase() === locale) ||
+        voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(base)) ||
+        null
+      );
+    }
+
+    function speakFallbackBrowser(cleaned, msgIndex, sessionId, langCode, locale) {
+      if (!("speechSynthesis" in window) || sessionId !== speechSessionId) {
+        if (sessionId === speechSessionId) { speakingIndex = null; renderMessages(); }
+        return;
+      }
+      const utterance = new SpeechSynthesisUtterance(cleaned);
+      utterance.lang = locale;
+      const matchedVoice = pickBrowserVoiceForLang(langCode);
+      if (matchedVoice) utterance.voice = matchedVoice;
+      utterance.onend = () => { if (sessionId === speechSessionId && speakingIndex === msgIndex) { speakingIndex = null; renderMessages(); } };
+      utterance.onerror = () => { if (sessionId === speechSessionId && speakingIndex === msgIndex) { speakingIndex = null; renderMessages(); } };
+      try { window.speechSynthesis.speak(utterance); } catch { if (sessionId === speechSessionId) { speakingIndex = null; renderMessages(); } }
+    }
+
+    async function toggleSpeakMessage(msgIndex, text) {
+      const wasSpeakingThis = speakingIndex === msgIndex;
+      stopSpeech(false);
+      if (wasSpeakingThis) { renderMessages(); return; }
+      const cleaned = cleanForSpeech(text);
+      if (!cleaned) { renderMessages(); return; }
+      const sessionId = speechSessionId;
+      const langCode = resolveSpeechLangCode();
+      const voice = getVoiceForSelectedLanguage();
+      const locale = getSpeechLocale();
+      speakingIndex = msgIndex;
+      renderMessages();
+      try {
+        const res = await fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: cleaned, voice, language: langCode })
+        });
+        if (sessionId !== speechSessionId) return;
+        if (!res.ok) { speakFallbackBrowser(cleaned, msgIndex, sessionId, langCode, locale); return; }
+        const blob = await res.blob();
+        if (sessionId !== speechSessionId) return;
+        if (!blob || blob.size === 0) { speakFallbackBrowser(cleaned, msgIndex, sessionId, langCode, locale); return; }
+        const audioUrl = URL.createObjectURL(blob);
+        const audio = new Audio(audioUrl);
+        activeAudioEl = audio;
+        activeAudioUrl = audioUrl;
+        audio.onended = () => { if (sessionId === speechSessionId) stopSpeech(true); };
+        audio.onerror = () => {
+          if (sessionId === speechSessionId) {
+            stopSpeech(false);
+            speakingIndex = msgIndex;
+            renderMessages();
+            speakFallbackBrowser(cleaned, msgIndex, sessionId, langCode, locale);
+          }
+        };
+        await audio.play();
+      } catch {
+        if (sessionId === speechSessionId) speakFallbackBrowser(cleaned, msgIndex, sessionId, langCode, locale);
+      }
+    }
+
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.onvoiceschanged = () => pickBrowserVoiceForLang(resolveSpeechLangCode());
+    }
+
+    async function copyMessageText(text, btnEl) {
+      const content = String(text || "");
+      if (!content) return;
+      try {
+        await navigator.clipboard.writeText(content);
+      } catch {
+        const temp = document.createElement("textarea");
+        temp.value = content;
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand("copy");
+        document.body.removeChild(temp);
+      }
+      if (btnEl) {
+        const prev = btnEl.textContent;
+        btnEl.textContent = "✅ Скопійовано";
+        setTimeout(() => { btnEl.textContent = prev; }, 1400);
+      }
+    }
+
+    function renderBookFractions(containerEl) {
+      if (!containerEl) return;
+      const walker = document.createTreeWalker(containerEl, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+          if (!node.nodeValue || !node.nodeValue.includes("/")) return NodeFilter.FILTER_REJECT;
+          const parent = node.parentElement;
+          if (!parent || parent.closest("code, pre, .book-frac, a")) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        },
+      });
+      const textNodes = [];
+      while (walker.nextNode()) textNodes.push(walker.currentNode);
+      const fracRegex = /(^|[\s(=+\-×·÷≈<>[(])(\d{1,4})\s*\/\s*(\d{1,4})(?=[\s)=+\-×·÷≈<>.,;!?\]):]|$)/g;
+      for (const node of textNodes) {
+        const text = node.nodeValue;
+        fracRegex.lastIndex = 0;
+        if (!fracRegex.test(text)) continue;
+        fracRegex.lastIndex = 0;
+        const frag = document.createDocumentFragment();
+        let lastIndex = 0, match, changed = false;
+        while ((match = fracRegex.exec(text)) !== null) {
+          const prefix = match[1] || "", num = match[2], den = match[3];
+          const matchStart = match.index, fullMatch = match[0];
+          const isLikelyDate = Number(num) >= 1 && Number(num) <= 31 && Number(den) >= 1 && Number(den) <= 12 && !/[=+\-×·÷≈]/.test(prefix);
+          if (isLikelyDate) continue;
+          changed = true;
+          if (matchStart > lastIndex) frag.appendChild(document.createTextNode(text.slice(lastIndex, matchStart)));
+          if (prefix) frag.appendChild(document.createTextNode(prefix));
+          const span = document.createElement("span");
+          span.className = "book-frac";
+          const numEl = document.createElement("span"); numEl.className = "book-frac-num"; numEl.textContent = num;
+          const denEl = document.createElement("span"); denEl.className = "book-frac-den"; denEl.textContent = den;
+          span.appendChild(numEl); span.appendChild(denEl);
+          frag.appendChild(span);
+          lastIndex = matchStart + fullMatch.length;
+        }
+        if (changed) {
+          if (lastIndex < text.length) frag.appendChild(document.createTextNode(text.slice(lastIndex)));
+          node.parentNode.replaceChild(frag, node);
+        }
+      }
+    }
+
+    function wrapTablesForMobile(containerEl) {
+      if (!containerEl) return;
+      containerEl.querySelectorAll("table").forEach((tbl) => {
+        if (tbl.parentElement && tbl.parentElement.classList.contains("table-scroll-wrap")) return;
+        const wrap = document.createElement("div");
+        wrap.className = "table-scroll-wrap";
+        tbl.parentNode.insertBefore(wrap, tbl);
+        wrap.appendChild(tbl);
+      });
+    }
+
+    function updateAttachmentUi() {
+      if (pendingImageBase64) {
+        attachmentThumb.src = pendingImageBase64;
+        attachmentBar.classList.add("active");
+      } else {
+        attachmentThumb.removeAttribute("src");
+        attachmentBar.classList.remove("active");
+      }
+    }
+
+    function optimizeImageFile(file, maxWidth = 1440, quality = 0.86) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+            const targetW = Math.max(1, Math.round(img.width * scale));
+            const targetH = Math.max(1, Math.round(img.height * scale));
+            const canvas = document.createElement("canvas");
+            canvas.width = targetW; canvas.height = targetH;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) { resolve(String(reader.result)); return; }
+            ctx.drawImage(img, 0, 0, targetW, targetH);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.src = String(reader.result);
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function resolveEffectiveMode(selectedMode, text, hasImage) {
+      if (selectedMode !== "auto") return selectedMode;
+      if (hasImage || STUDY_AUTO_RE.test(text || "")) return "study";
+      return "auto";
+    }
+
+    function classifyLocal(text, hasImage) {
+      const clean = (text || "").trim();
+      if (LARGE_RE.test(clean) || clean.length >= 450) return { tier: "large", label: "Великий", cost: COSTS.large };
+      if (hasImage || MEDIUM_RE.test(clean) || clean.length >= 90) return { tier: "medium", label: "Середній", cost: COSTS.medium };
+      return { tier: "small", label: "Малий", cost: COSTS.small };
+    }
+
+    function updateLimitUi() {
+      if (!state.usage || state.usage.day !== todayUtc()) {
+        state.usage = { day: todayUtc(), used: 0, limit: DAILY_LIMIT };
+      }
+      const limit = state.usage.limit || DAILY_LIMIT;
+      const used = state.usage.used || 0;
+      const remaining = Math.max(0, limit - used);
+      limitRemainingText.textContent = `Ліміт: ${remaining} / ${limit} од.`;
+      const est = classifyLocal(messageInput.value, Boolean(pendingImageBase64));
+      requestEstimateBadge.textContent = `${est.label} • ${est.cost} од.`;
+    }
+
+    function setSidebarOpen(isOpen) {
+      sidebar.classList.toggle("open", isOpen);
+      backdrop.classList.toggle("open", isOpen);
+    }
+
+    openSidebarBtn.addEventListener("click", () => setSidebarOpen(true));
+    closeSidebarBtn.addEventListener("click", () => setSidebarOpen(false));
+    backdrop.addEventListener("click", () => setSidebarOpen(false));
+
+    let touchStartX = 0, touchStartY = 0;
+    document.addEventListener("touchstart", (e) => {
+      if (!e.touches.length) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+    document.addEventListener("touchend", (e) => {
+      if (!e.changedTouches.length) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        if (dx > 0 && touchStartX < 55 && !sidebar.classList.contains("open")) setSidebarOpen(true);
+        else if (dx < 0 && sidebar.classList.contains("open")) setSidebarOpen(false);
+      }
+    }, { passive: true });
+
+    modelSelect.value = state.mode || "auto";
+    modelSelect.addEventListener("change", () => { state.mode = modelSelect.value; saveState(); updateActiveModelBadge(); });
+
+    langSelect.value = normalizeLangCode(state.language);
+    document.documentElement.lang = resolveSpeechLangCode();
+    langSelect.addEventListener("change", () => {
+      state.language = normalizeLangCode(langSelect.value);
+      document.documentElement.lang = resolveSpeechLangCode();
+      if (recognition) recognition.lang = getSpeechLocale();
+      saveState();
+    });
+
+    messageInput.addEventListener("input", updateLimitUi);
+
+    clearAttachmentBtn.addEventListener("click", () => {
+      pendingImageBase64 = null;
+      imageInput.value = "";
+      updateAttachmentUi();
+      updateLimitUi();
+    });
+
+    newChatBtn.addEventListener("click", () => {
+      stopSpeech(false);
+      const id = "chat_" + Date.now();
+      state.chats[id] = { id, title: "Новий чат", messages: [] };
+      state.activeChatId = id;
+      saveState();
+      renderAll();
+      setSidebarOpen(false);
+    });
+
+    const BLOCKED_CHAT_MODEL_RE = /(medgemma|smart-turn|whisper|aura-|nova-|bge-|embedding|resnet|distilbert|indictrans|m2m100|flux(?!-2)|lucid-origin|phoenix-1\.0|moondream)/i;
+
+    const FALLBACK_MODELS = [
+      { id: "qwen2.5-coder-32b-instruct", name: "Qwen 2.5 Coder 32B Instruct", provider: "Cloudflare", category: "code", task: "code", kind: "chat" },
+      { id: "deepseek-v4.1-flash-1214", name: "DeepSeek V4.1 Flash 1214", provider: "Cloudflare", category: "code", task: "code", kind: "chat" },
+      { id: "deepseek-v4.1-flash-1017", name: "DeepSeek V4.1 Flash 1017", provider: "Cloudflare", category: "code", task: "code", kind: "chat" },
+      { id: "gpt-oss-120b", name: "GPT-OSS 120B", provider: "Cloudflare", category: "code", task: "code", kind: "chat" },
+      { id: "gpt-oss-20b", name: "GPT-OSS 20B", provider: "Cloudflare", category: "code", task: "code", kind: "chat" },
+      { id: "@cf/meta/llama-3.3-70b-instruct-fp8-fast", name: "Llama 3.3 70B Instruct FP8", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
+      { id: "command-a-03-2025", name: "Command A 03-2025", provider: "Cohere", category: "text", task: "text_generation", kind: "chat" },
+      { id: "openrouter/free", name: "OpenRouter Free (Auto)", provider: "OpenRouter", category: "text", task: "text_generation", kind: "chat" },
+      { id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash-Lite", provider: "Google AI Studio", category: "text", task: "text_generation", kind: "chat" },
+      { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash", provider: "Google AI Studio", category: "text", task: "text_generation", kind: "chat" },
+      { id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen", provider: "Google AI Studio", category: "text", task: "text_generation", kind: "chat" },
+      { id: "prime-intellect/intellect-4:free", name: "INTELLECT-4 (free)", provider: "OpenRouter", category: "code", task: "code", kind: "chat" },
+      { id: "z-ai/glm-5.3:free", name: "GLM 5.3 (free)", provider: "OpenRouter", category: "code", task: "code", kind: "chat" },
+      { id: "z-ai/glm-latest:free", name: "GLM Latest (free)", provider: "OpenRouter", category: "text", task: "text_generation", kind: "chat" },
+      { id: "recursive/flint-1.1:free", name: "Flint 1.1 (free)", provider: "OpenRouter", category: "code", task: "code", kind: "chat" },
+      { id: "nvidia/nemotron-3.5-super-vl:free", name: "Nemotron 3.5 Super VL (free)", provider: "OpenRouter", category: "text", task: "text_generation", kind: "chat" },
+      { id: "nvidia/nemotron-3.5-lightning:free", name: "Nemotron 3.5 Lightning (free)", provider: "OpenRouter", category: "text", task: "text_generation", kind: "chat" },
+      { id: "nvidia/nemotron-3-ultra:free", name: "Nemotron 3 Ultra (free)", provider: "OpenRouter", category: "code", task: "code", kind: "chat" },
+      { id: "nvidia/nemotron-3-nano-omni:free", name: "Nemotron 3 Nano Omni (free)", provider: "OpenRouter", category: "text", task: "text_generation", kind: "chat" },
+      { id: "google/gemma-4-26b-a4b:free", name: "Gemma 4 26B A4B (free)", provider: "OpenRouter", category: "text", task: "text_generation", kind: "chat" },
+      { id: "google/gemma-4-31b:free", name: "Gemma 4 31B (free)", provider: "OpenRouter", category: "text", task: "text_generation", kind: "chat" },
+      { id: "liquid/lfm3-1.7b:free", name: "LFM3-1.7B (free)", provider: "OpenRouter", category: "text", task: "text_generation", kind: "chat" },
+      { id: "meta/llama-3.3-70b-instruct", name: "Llama 3.3 70B Instruct", provider: "NVIDIA NIM", category: "text", task: "text_generation", kind: "chat" },
+      { id: "qwen3.8-27b", name: "Qwen 3.8 27B", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
+      { id: "glm-5.3", name: "GLM 5.3", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
+      { id: "glm-4.7-flash", name: "GLM 4.7 Flash", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
+      { id: "gemma-4-26b-a4b-it", name: "Gemma 4 26B A4B IT", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
+      { id: "llama-4-scout-17b-16e-instruct", name: "Llama 4 Scout 17B 16E", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
+      { id: "mistral-small-3.1-24b-instruct", name: "Mistral Small 3.1 24B", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
+      { id: "clef-omni", name: "Clef Omni", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
+      { id: "clef-flash", name: "Clef Flash", provider: "Cloudflare", category: "text", task: "text_generation", kind: "chat" },
+      { id: "flux-2-klein-9b", name: "FLUX.2 Klein 9B", provider: "Cloudflare", category: "photo", task: "text_to_image", kind: "image" },
+      { id: "flux-2-klein-4b", name: "FLUX.2 Klein 4B", provider: "Cloudflare", category: "photo", task: "text_to_image", kind: "image" },
+      { id: "vasia-image-1.0", name: "vasia.image", provider: "Vasia", category: "photo", task: "image_generation", kind: "image", local: true },
+      { id: "flux-2-dev", name: "FLUX.2 Dev", provider: "Cloudflare", category: "photo", task: "text_to_image", kind: "image" },
+      { id: "HikariDawn/CodecOPSD-H3-Image", name: "CodecOPSD H3 Image", provider: "HF Space", category: "photo", task: "image_gen", kind: "video" },
+      { id: "Wan-AI/Wan2.1-T2V-1.3B", name: "Wan 2.1 T2V 1.3B", provider: "Hugging Face", category: "video", task: "text_to_video", kind: "video" },
+      { id: "hugging-apps/SenseNova-Realita-V1.0", name: "SenseNova-Realita V1.0", provider: "HF Space", category: "video", task: "talking_video_speech", kind: "video" },
+      { id: "Doubiiu/ToonCrafter", name: "ToonCrafter", provider: "HF Space", category: "video", task: "cartoon_video", kind: "video" },
+      { id: "multimodalart/Wan-2-2-First-Last-Frame", name: "Wan 2 2 First Last Frame", provider: "HF Space", category: "video", task: "frame_transition", kind: "video" },
+      { id: "xzio79888/Wan2.2-14B-Preview", name: "Wan2.2 14B Preview", provider: "HF Space", category: "video", task: "image_to_video", kind: "video" },
+      { id: "Upsampler/LTX-2.5", name: "LTX 2.5 (Audio + Video)", provider: "HF Space", category: "video", task: "video_audio", kind: "video" },
+      { id: "kandinskylab/Kandinsky-6.0-Pro-Distill-5s", name: "Kandinsky 6.0 Pro Distill 5s (Audio)", provider: "HF Space", category: "video", task: "video_audio", kind: "video" },
+      { id: "kandinskylab/Kandinsky-6.0-Pro-Distill-5s", name: "Kandinsky 6.0 Pro Distill 5s", provider: "HF Space", category: "video", task: "video_audio", kind: "video" },
+      { id: "wavespeed/Seedance-2.5-I2V", name: "Seedance 2.5 (image to video)", provider: "HF Space", category: "video", task: "image_to_video", kind: "video" },
+      { id: "google/gemma-4-31B-it", name: "Gemma 4 31B IT", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "google/gemma-4-31B", name: "Gemma 4 31B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "google/gemma-4-26B-A4B-it", name: "Gemma 4 26B A4B IT", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "google/gemma-4-26B-A4B-it-qat-q4_0-gguf", name: "Gemma 4 26B A4B IT Q4 GGUF", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "google/gemma-4-12B-it", name: "Gemma 4 12B IT", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "google/gemma-4-12B", name: "Gemma 4 12B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "google/gemma-4-12b-it-qat-q4_0-gguf", name: "Gemma 4 12B IT Q4 GGUF", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "google/gemma-4-E4B", name: "Gemma 4 E4B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "google/gemma-4-E2B-it", name: "Gemma 4 E2B IT", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "google/gemma-3-4b-it", name: "Gemma 3 4B IT", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "google/functiongemma-270m-it", name: "FunctionGemma 270M IT", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "google/cellgemma-e4b", name: "CellGemma E4B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "litert-community/gemma-4-E4B-it-litert-lm", name: "Gemma 4 E4B IT LiteRT", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "litert-community/Gemma3-1B-IT", name: "Gemma 3 1B IT", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "unsloth/gemma-4-26B-A4B-it-GGUF", name: "Gemma 4 26B A4B IT GGUF", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "HauhauCS/Gemma4-12B-QAT-Uncensored-HauhauCS-Balanced", name: "Gemma 4 12B QAT Uncensored", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "HauhauCS/Gemma4-26B-A4B-QAT-Uncensored-HauhauCS-Balanced-MTP", name: "Gemma 4 26B A4B QAT Uncensored", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "llmfan46/gemma-4-E4B-it-ultra-uncensored-heretic-GGUF", name: "Gemma 4 E4B Uncensored GGUF", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "deepseek-ai/DeepSeek-V4.1-Flash", name: "DeepSeek V4.1 Flash", provider: "Hugging Face", category: "code", task: "code", kind: "chat" },
+      { id: "deepseek-ai/DeepSeek-V4.1-Flash-1017", name: "DeepSeek V4.1 Flash 1017", provider: "Hugging Face", category: "code", task: "code", kind: "chat" },
+      { id: "deepseek-ai/DeepSeek-V4.1-Flash-1214", name: "DeepSeek V4.1 Flash 1214", provider: "Hugging Face", category: "code", task: "code", kind: "chat" },
+      { id: "deepseek-ai/DeepSeek-V4-Flash", name: "DeepSeek V4 Flash", provider: "Hugging Face", category: "code", task: "code", kind: "chat" },
+      { id: "deepseek-ai/DeepSeek-V4-Pro", name: "DeepSeek V4 Pro", provider: "Hugging Face", category: "code", task: "code", kind: "chat" },
+      { id: "deepseek-ai/DeepSeek-V4-Pro-Base", name: "DeepSeek V4 Pro Base", provider: "Hugging Face", category: "code", task: "code", kind: "chat" },
+      { id: "Qwen/Qwen4-35B-A3B", name: "Qwen4 35B A3B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "Qwen/Qwen4-35B-A3B-FP8", name: "Qwen4 35B A3B FP8", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "Qwen/Qwen3.8-27B", name: "Qwen3.8 27B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "Qwen/Qwen3.8-Flash-Next", name: "Qwen3.8 Flash Next", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "Qwen/Qwen3.6-35B-A3B", name: "Qwen3.6 35B A3B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "Qwen/Qwen3.5-9B", name: "Qwen3.5 9B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "Qwen/Qwen3.5-4B", name: "Qwen3.5 4B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "Qwen/Qwen3.5-2.5B", name: "Qwen3.5 2.5B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "Qwen/Qwen3-Coder-30B-A3B-Instruct", name: "Qwen3 Coder 30B A3B", provider: "Hugging Face", category: "code", task: "code", kind: "chat" },
+      { id: "Qwen/Qwen3-VL-8B-Instruct", name: "Qwen3 VL 8B Instruct", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "Qwen/Qwen3-4B-Instruct-2507", name: "Qwen3 4B Instruct", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "Qwen/Qwen2.5-Coder-7B-Instruct-GGUF", name: "Qwen2.5 Coder 7B GGUF", provider: "Hugging Face", category: "code", task: "code", kind: "chat" },
+      { id: "mistralai/Mistral-Small-4-119B-2603", name: "Mistral Small 4 119B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "mistralai/NemoChonk-Nano-95B-A7B-Preview", name: "NemoChonk Nano 95B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "mistralai/NemoChonk-Flash-422B-A24B-Preview", name: "NemoChonk Flash 422B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "zai-org/GLM-5.3", name: "GLM 5.3", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "zai-org/GLM-5.3-Flash", name: "GLM 5.3 Flash", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "moonshotai/Kimi-K3", name: "Kimi K3", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "moonshotai/Kimi-K3.1-Pro", name: "Kimi K3.1 Pro", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "PrimeIntellect/INTELLECT-4", name: "INTELLECT-4", provider: "Hugging Face", category: "code", task: "code", kind: "chat" },
+      { id: "Amazon-FMR/Ergo", name: "Ergo", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "Cloudflare/clef", name: "Clef", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "Cloudflare/clef-2", name: "Clef 2", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "perplexity-ai/hydra-1-flash", name: "Hydra 1 Flash", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "openai/gpt-oss-120b", name: "GPT-OSS 120B", provider: "Hugging Face", category: "code", task: "code", kind: "chat" },
+      { id: "openai/gpt-oss-20b", name: "GPT-OSS 20B", provider: "Hugging Face", category: "code", task: "code", kind: "chat" },
+      { id: "meta-llama/Meta-Llama-3-8B", name: "Meta Llama 3 8B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "meta-llama/Meta-Llama-3-8B-Instruct", name: "Meta Llama 3 8B Instruct", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "meta-llama/Llama-3.1-8B-Instruct", name: "Llama 3.1 8B Instruct", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "meta-llama/Llama-3.2-3B-Instruct", name: "Llama 3.2 3B Instruct", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "meta-llama/Llama-3.2-1B-Instruct", name: "Llama 3.2 1B Instruct", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "inclusionAI/LingSante-3.1-flash", name: "LingSante 3.1 Flash", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "inclusionAI/Ling-3.2-flash", name: "Ling 3.2 Flash", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "meta-models/Muse-Spark-Open-816B-A42B", name: "Muse Spark Open 816B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "meta-models/Muse-Glimmer-1.5-30B", name: "Muse Glimmer 1.5 30B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "openbmb/MiniCPM5-15B-A2.5B", name: "MiniCPM5 15B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "ServiceNow-AI/Apriel-Agent-26B-A4B-Preview", name: "Apriel Agent 26B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "dphn/Dolphin-Mistral-24B-Venice-Edition", name: "Dolphin Mistral 24B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "allenai/Olmo-Research-Preview-72B-A4B-Base", name: "Olmo Research 72B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "LiquidAI/LFM3-Omni-2B-GGUF", name: "LFM3 Omni 2B GGUF", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "LiquidAI/LFM3-1.7B-GGUF", name: "LFM3 1.7B GGUF", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "LiquidAI/d1-omni-600M", name: "d1 Omni 600M", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "XHToken/Spark-X2.6-4B", name: "Spark X2.6 4B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-4GB", name: "Nemotron 3.5 Bolt E4B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "nvidia/Qwen4-35B-A3B-NVFP4", name: "Qwen4 35B NVFP4", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "unsloth/Qwen4-35B-A3B-GGUF", name: "Qwen4 35B GGUF", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "unsloth/DeepSeek-V4.1-Flash-1214-GGUF", name: "DeepSeek V4.1 Flash GGUF", provider: "Hugging Face", category: "code", task: "code", kind: "chat" },
+      { id: "unsloth/Qwen3.8-27B-GGUF", name: "Qwen3.8 27B GGUF", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "unsloth/Qwen3.8-Flash-Next-GGUF", name: "Qwen3.8 Flash Next GGUF", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "huihui-ai/Huihy-Qwen3.8-Flash-Next-abliterated-v2-GGUF", name: "Huihy Qwen3.8 GGUF", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "huihui-ai/Huihythos-9B-Claude-Mythos-5-1M-abliterated-GGUF", name: "Huihythos 9B GGUF", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "OBLITERATUS/Qwen3.8-27B-OBLITERATED", name: "Qwen3.8 27B Obliterated", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "dealagnai/DeepSeek-V4.1-Flash-1017-UNCENSORED-FP8", name: "DeepSeek V4.1 FP8", provider: "Hugging Face", category: "code", task: "code", kind: "chat" },
+      { id: "AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-GGUF", name: "DeepSeek V4.1 GGUF", provider: "Hugging Face", category: "code", task: "code", kind: "chat" },
+      { id: "Shockem/Qwen4-35B-A3B-Uncensored-NVFP4-Basalt", name: "Qwen4 35B NVFP4 Basalt", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "localhost-pl/Bocian-35B-A3B", name: "Bocian 35B A3B", provider: "Hugging Face", category: "text", task: "text_generation", kind: "chat" },
+      { id: "merve/DeepSeek-V4.1-Flash-1214-GGUF", name: "DeepSeek V4.1 merve GGUF", provider: "Hugging Face", category: "code", task: "code", kind: "chat" }
+    ];
+
+    const openModelsBtn = document.getElementById("openModelsBtn");
+    const modelsModalBackdrop = document.getElementById("modelsModalBackdrop");
+    const closeModelsBtn = document.getElementById("closeModelsBtn");
+    const modelsTabs = document.getElementById("modelsTabs");
+    const modelsSearchInput = document.getElementById("modelsSearchInput");
+    const modelsListEl = document.getElementById("modelsList");
+    const modelsCountText = document.getElementById("modelsCountText");
+
+    let catalogModels = [...FALLBACK_MODELS];
+    let activeModelCategory = "all";
+    let selectedCustomModel = state.selectedModel || null;
+
+    function classifyModelCategory(item) {
+      const task = String(item.task || "").toLowerCase();
+      const id = String(item.id || "").toLowerCase();
+      if (item.category) return item.category;
+      if (task.includes("video") || task.includes("frame") || task.includes("motion") || task.includes("swap") || task.includes("upscale") || id.includes("wan") || id.includes("ltx") || id.includes("minimax") || id.includes("seedance")) return "video";
+      if (task.includes("image") || task.includes("photo") || id.includes("flux") || id.includes("phoenix") || id.includes("lucid") || id.includes("moondream")) return "photo";
+      if (task.includes("code") || id.includes("coder") || id.includes("deepseek") || id.includes("gpt-oss")) return "code";
+      return "text";
+    }
+
+    function ensureModelOptionInSelect(modelId, label) {
+      if (!modelId) return;
+      const existing = Array.from(modelSelect.options).find((o) => o.value === modelId);
+      if (!existing) {
+        const opt = document.createElement("option");
+        opt.value = modelId;
+        opt.textContent = label || modelId;
+        modelSelect.appendChild(opt);
+      }
+    }
+
+    const staleModel = state.selectedModel || (["auto", "study", "fast", "smart", "pro"].includes(state.mode) ? null : state.mode);
+    if (staleModel && BLOCKED_CHAT_MODEL_RE.test(staleModel)) {
+      state.selectedModel = null;
+      state.mode = "auto";
+      modelSelect.value = "auto";
+      saveState();
+    } else if (state.mode && !["auto", "study", "fast", "smart", "pro"].includes(state.mode)) {
+      ensureModelOptionInSelect(state.mode, state.mode);
+      modelSelect.value = state.mode;
+    }
+
+
+    const BRAND_LOGOS = {
+      google: {
+        label: "Google",
+        bg: "#ffffff",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.5-1.14 2.77-2.4 3.62v3.01h3.88c2.27-2.09 3.54-5.17 3.54-9.77z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.01c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.21v3.1C3.18 21.3 7.26 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.28c-.24-.72-.38-1.49-.38-2.28s.14-1.56.38-2.28V6.62H1.21A11.97 11.97 0 0 0 0 12c0 1.93.46 3.76 1.21 5.38l4.07-3.1z"/><path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0 7.26 0 3.18 2.7 1.21 6.62l4.07 3.1c.95-2.85 3.6-4.97 6.72-4.97z"/></svg>'
+      },
+      gemini: {
+        label: "Gemini",
+        bg: "#f0f7ff",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gemGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4285F4"/><stop offset="55%" stop-color="#9B72CB"/><stop offset="100%" stop-color="#D96570"/></linearGradient></defs><path fill="url(#gemGrad)" d="M12 2c.7 4.9 3.1 7.3 8 8-4.9.7-7.3 3.1-8 8-.7-4.9-3.1-7.3-8-8 4.9-.7 7.3-3.1 8-8z"/></svg>'
+      },
+      deepseek: {
+        label: "DeepSeek",
+        bg: "#eff6ff",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#1d4ed8"/><path fill="#ffffff" d="M7.2 14.4c1.6 2.1 4.6 2.6 6.9 1.3 1.4-.8 2.3-2.2 2.4-3.7-1.1.7-2.4.7-3.6.1-1.3-.7-2-2-1.8-3.4-1.5.4-2.8 1.5-3.4 3-.4.9-.4 1.9-.5 2.7z"/><circle cx="16.2" cy="8.4" r="1.4" fill="#93c5fd"/></svg>'
+      },
+      qwen: {
+        label: "Qwen",
+        bg: "#f5f3ff",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,3 20,7.5 20,16.5 12,21 4,16.5 4,7.5" fill="none" stroke="#6d28d9" stroke-width="2.2"/><circle cx="12" cy="12" r="3.2" fill="#7c3aed"/></svg>'
+      },
+      openai: {
+        label: "OpenAI",
+        bg: "#f0fdf4",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#059669" stroke-width="2.2"/><circle cx="12" cy="12" r="3" fill="#059669"/></svg>'
+      },
+      meta: {
+        label: "Meta",
+        bg: "#eff6ff",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="#0668E1" stroke-width="2.4" stroke-linecap="round" d="M3.5 15.5c0-4.2 2.4-7 4.6-7 2 0 3.3 2.1 3.9 3.5.6-1.4 1.9-3.5 3.9-3.5 2.2 0 4.6 2.8 4.6 7 0 1.5-.8 2.5-1.9 2.5-1.3 0-2.2-1.3-3.5-3.4-1.3 2.1-2.2 3.4-3.5 3.4-1.3 0-2.2-1.3-3.5-3.4-1.3 2.1-2.2 3.4-3.5 3.4-1.1 0-1-1-1-2.5z"/></svg>'
+      },
+      mistral: {
+        label: "Mistral",
+        bg: "#fff7ed",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="4" height="4" fill="#f97316"/><rect x="16" y="5" width="4" height="4" fill="#ea580c"/><rect x="4" y="10" width="4" height="4" fill="#ea580c"/><rect x="10" y="10" width="4" height="4" fill="#f97316"/><rect x="16" y="10" width="4" height="4" fill="#c2410c"/><rect x="4" y="15" width="4" height="4" fill="#c2410c"/><rect x="16" y="15" width="4" height="4" fill="#f97316"/></svg>'
+      },
+      glm: {
+        label: "GLM",
+        bg: "#eef2ff",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" fill="#4f46e5"/><path fill="#ffffff" d="M8 12.5h8M12 8v9"/></svg>'
+      },
+      kimi: {
+        label: "Kimi",
+        bg: "#ecfeff",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#0891b2"/><circle cx="15" cy="9.5" r="5.5" fill="#ecfeff"/></svg>'
+      },
+      cloudflare: {
+        label: "Cloudflare",
+        bg: "#fff7ed",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#f38020" d="M17.8 17.5H6.5a3.7 3.7 0 0 1-.4-7.4 5.5 5.5 0 0 1 10.7-1.6 3.5 3.5 0 0 1 3.4 3.5 3.5 3.5 0 0 1-2.4 5.5z"/></svg>'
+      },
+      hf: {
+        label: "Hugging Face",
+        bg: "#fefce8",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="#fde047" stroke="#ca8a04" stroke-width="1.3"/><circle cx="8.8" cy="10.2" r="1.4" fill="#111827"/><circle cx="15.2" cy="10.2" r="1.4" fill="#111827"/><path fill="none" stroke="#111827" stroke-width="1.8" stroke-linecap="round" d="M8 14.5c1.2 1.8 6.8 1.8 8 0"/></svg>'
+      },
+      vasia: {
+        label: "Vasya",
+        bg: "#eff6ff",
+        svg: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="6" fill="#2563eb"/><path fill="#ffffff" d="M7.5 8.5 12 16l4.5-7.5h-2.4L12 12.4 9.9 8.5z"/></svg>'
+      }
+    };
+
+    function resolveBrandKey(modelObjOrId) {
+      const id = String((typeof modelObjOrId === "string" ? modelObjOrId : (modelObjOrId && (modelObjOrId.id || modelObjOrId.name))) || "").toLowerCase();
+      if (id.includes("gemini")) return "gemini";
+      if (id.includes("gemma") || id.includes("google/")) return "google";
+      if (id.includes("deepseek")) return "deepseek";
+      if (id.includes("qwen")) return "qwen";
+      if (id.includes("gpt") || id.includes("openai")) return "openai";
+      if (id.includes("llama") || id.includes("meta-") || id.includes("muse-")) return "meta";
+      if (id.includes("mistral") || id.includes("nemochonk") || id.includes("dolphin")) return "mistral";
+      if (id.includes("glm") || id.includes("zai-org")) return "glm";
+      if (id.includes("kimi") || id.includes("moonshot")) return "kimi";
+      if (id.includes("vasia")) return "vasia";
+      if (id.includes("cloudflare") || id.includes("clef")) return "cloudflare";
+      return "hf";
+    }
+
+    function makeBrandBadgeEl(modelObjOrId) {
+      const key = resolveBrandKey(modelObjOrId);
+      const info = BRAND_LOGOS[key] || BRAND_LOGOS.hf;
+      const box = document.createElement("span");
+      box.className = "model-brand-icon";
+      box.style.background = info.bg;
+      box.title = info.label;
+      box.innerHTML = info.svg;
+      return box;
+    }
+
+    function updateActiveModelBadge() {
+      const badge = document.getElementById("activeModelBadge");
+      if (!badge) return;
+      const val = modelSelect.value || "auto";
+      const found = catalogModels.find((m) => m.id === val);
+      const label = found ? (found.name || found.id) : (modelSelect.options[modelSelect.selectedIndex]?.text || val);
+      badge.innerHTML = "";
+      if (!["auto", "study", "fast", "smart", "pro"].includes(val) || val.includes("gemma") || val.includes("gemini")) {
+        const key = resolveBrandKey(found || val);
+        const info = BRAND_LOGOS[key] || BRAND_LOGOS.hf;
+        const wrap = document.createElement("span");
+        wrap.innerHTML = info.svg;
+        if (wrap.firstElementChild) badge.appendChild(wrap.firstElementChild);
+      }
+      const txt = document.createElement("span");
+      txt.textContent = label;
+      badge.appendChild(txt);
+    }
+
+    function renderModelsCatalog() {
+      const q = (modelsSearchInput.value || "").trim().toLowerCase();
+      const filtered = catalogModels.filter((m) => {
+        const cat = classifyModelCategory(m);
+        if (activeModelCategory !== "all" && cat !== activeModelCategory) return false;
+        if (!q) return true;
+        return String(m.name || "").toLowerCase().includes(q) || String(m.id || "").toLowerCase().includes(q) || String(m.provider || "").toLowerCase().includes(q);
+      });
+      const counts = {
+        all: catalogModels.length,
+        code: catalogModels.filter((m) => classifyModelCategory(m) === "code").length,
+        text: catalogModels.filter((m) => classifyModelCategory(m) === "text").length,
+        photo: catalogModels.filter((m) => classifyModelCategory(m) === "photo").length,
+        video: catalogModels.filter((m) => classifyModelCategory(m) === "video").length
+      };
+      modelsCountText.textContent = `Всього: ${counts.all} • Код: ${counts.code} • Текст: ${counts.text} • Фото: ${counts.photo} • Відео: ${counts.video}`;
+      modelsListEl.innerHTML = "";
+      if (filtered.length === 0) {
+        modelsListEl.innerHTML = '<div style="color:#6b7280;font-size:14px;padding:12px;">Нічого не знайдено.</div>';
+        return;
+      }
+      const catLabels = { code: "Код", text: "Текст", photo: "Фото", video: "Відео" };
+      for (const m of filtered) {
+        const cat = classifyModelCategory(m);
+        const card = document.createElement("div");
+        card.className = "model-card" + (selectedCustomModel === m.id ? " selected" : "");
+        const left = document.createElement("div"); left.className = "model-card-left";
+        const iconEl = makeBrandBadgeEl(m);
+        const textCol = document.createElement("div"); textCol.style.minWidth = "0";
+        const title = document.createElement("div"); title.className = "model-card-title"; title.textContent = m.name || m.id;
+        const sub = document.createElement("div"); sub.className = "model-card-sub"; sub.textContent = `${BRAND_LOGOS[resolveBrandKey(m)]?.label || m.provider || "AI"} • ${m.id}`;
+        textCol.appendChild(title); textCol.appendChild(sub);
+        left.appendChild(iconEl); left.appendChild(textCol);
+        const badge = document.createElement("span"); badge.className = "model-card-badge"; badge.textContent = catLabels[cat] || cat;
+        card.appendChild(left); card.appendChild(badge);
+        card.addEventListener("click", () => {
+          selectedCustomModel = m.id;
+          state.selectedModel = m.id;
+          ensureModelOptionInSelect(m.id, `${catLabels[cat] || ""}: ${m.name || m.id}`);
+          modelSelect.value = m.id;
+          state.mode = m.id;
+          saveState();
+          updateActiveModelBadge();
+          renderModelsCatalog();
+          setModelsModalOpen(false);
+        });
+        modelsListEl.appendChild(card);
+      }
+    }
+
+    function setModelsModalOpen(open) {
+      modelsModalBackdrop.classList.toggle("open", open);
+      modelsModalBackdrop.setAttribute("aria-hidden", String(!open));
+      if (open) renderModelsCatalog();
+    }
+
+    async function loadRemoteModelsCatalog() {
       try {
         const res = await fetch("/api/models");
         if (!res.ok) return;
         const data = await res.json();
-        const spaces = Array.isArray(data.video_spaces) ? data.video_spaces : [];
-        spaces.forEach(s => {
-          if (!s?.id) return;
-          VIDEO_MODELS.add(s.id);
-          const exists = Array.from(modelSelect.options).some(o => o.value === s.id);
-          if (!exists) {
-            const opt = document.createElement("option");
-            opt.value = s.id;
-            opt.textContent = s.has_audio ? `${s.name} (Звук)` : s.name;
-            modelSelect.appendChild(opt);
-          }
-        });
-      } catch (_) {}
+        const merged = [], seen = new Set();
+        const addItem = (item) => {
+          if (!item || !item.id || seen.has(item.id) || BLOCKED_CHAT_MODEL_RE.test(item.id)) return;
+          seen.add(item.id);
+          merged.push({ id: item.id, name: item.name || item.id, provider: item.provider || "Cloudflare", task: item.task || "text_generation", category: classifyModelCategory(item) });
+        };
+        if (Array.isArray(data.cloudflare_models)) data.cloudflare_models.forEach(addItem);
+        if (Array.isArray(data.video_spaces)) data.video_spaces.forEach((s) => addItem({ ...s, provider: "HF Space" }));
+        const vasiaItem = FALLBACK_MODELS.find((m) => m.id === "vasia-image-1.0");
+        if (vasiaItem) addItem(vasiaItem);
+        FALLBACK_MODELS.forEach(addItem);
+        if (merged.length > 0) { catalogModels = merged; renderModelsCatalog(); }
+      } catch {}
     }
 
-    attachBtn.addEventListener("click", () => fileInput.click());
-    fileInput.addEventListener("change", () => {
-      const file = fileInput.files && fileInput.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        attachedImage = reader.result;
-        previewImg.src = attachedImage;
-        previewName.textContent = file.name;
-        previewBar.classList.add("show");
+    openModelsBtn.addEventListener("click", () => setModelsModalOpen(true));
+    closeModelsBtn.addEventListener("click", () => setModelsModalOpen(false));
+    modelsModalBackdrop.addEventListener("click", (e) => { if (e.target === modelsModalBackdrop) setModelsModalOpen(false); });
+    modelsSearchInput.addEventListener("input", renderModelsCatalog);
+    modelsTabs.addEventListener("click", (e) => {
+      const btn = e.target.closest(".models-tab");
+      if (!btn) return;
+      activeModelCategory = btn.dataset.cat || "all";
+      modelsTabs.querySelectorAll(".models-tab").forEach((t) => t.classList.toggle("active", t === btn));
+      renderModelsCatalog();
+    });
+    loadRemoteModelsCatalog();
+
+    imageInput.addEventListener("change", async () => {
+      const file = imageInput.files && imageInput.files[0];
+      if (!file) { pendingImageBase64 = null; updateAttachmentUi(); updateLimitUi(); return; }
+      try { pendingImageBase64 = await optimizeImageFile(file); } catch { pendingImageBase64 = null; alert("Не вдалося обробити фото."); }
+      updateAttachmentUi(); updateLimitUi();
+    });
+
+    const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null, isRecognizing = false;
+    if (SpeechRecognitionCtor) {
+      recognition = new SpeechRecognitionCtor();
+      recognition.lang = getSpeechLocale();
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      recognition.onstart = () => { isRecognizing = true; recognition.lang = getSpeechLocale(); micBtn.classList.add("listening"); micBtn.textContent = "⏹"; };
+      recognition.onresult = (event) => {
+        const transcript = event.results?.[0]?.[0]?.transcript || "";
+        if (transcript) { const cur = messageInput.value.trim(); messageInput.value = cur ? `${cur} ${transcript}` : transcript; updateLimitUi(); }
       };
-      reader.readAsDataURL(file);
-    });
-    removeImgBtn.addEventListener("click", () => {
-      attachedImage = null;
-      fileInput.value = "";
-      previewBar.classList.remove("show");
-    });
-
-    clearBtn.addEventListener("click", () => {
-      history = [];
-      chatEl.innerHTML = "";
-      statusText.textContent = "Чат очищено";
+      recognition.onerror = (event) => { if (event.error === "not-allowed") alert("Доступ до мікрофона заблоковано в браузері."); };
+      recognition.onend = () => { isRecognizing = false; micBtn.classList.remove("listening"); micBtn.textContent = "🎤"; };
+    }
+    micBtn.addEventListener("click", () => {
+      if (!recognition) { alert("Голосовий ввід не підтримується цим браузером."); return; }
+      if (isRecognizing) recognition.stop();
+      else { try { recognition.lang = getSpeechLocale(); recognition.start(); } catch {} }
     });
 
-    promptInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey) {
-        e.preventDefault();
-        sendMessage();
+    function renderChatList() {
+      chatListEl.innerHTML = "";
+      for (const id of Object.keys(state.chats).reverse()) {
+        const chat = state.chats[id];
+        const item = document.createElement("div");
+        item.className = "chat-item" + (id === state.activeChatId ? " active" : "");
+        const titleEl = document.createElement("span");
+        titleEl.className = "chat-title";
+        titleEl.textContent = chat.title || "Чат";
+        titleEl.addEventListener("click", () => { stopSpeech(false); state.activeChatId = id; saveState(); renderAll(); setSidebarOpen(false); });
+        const delBtn = document.createElement("button");
+        delBtn.className = "del-btn"; delBtn.type = "button"; delBtn.textContent = "🗑"; delBtn.title = "Видалити чат";
+        delBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          if (state.activeChatId === id) stopSpeech(false);
+          delete state.chats[id];
+          const remaining = Object.keys(state.chats);
+          if (remaining.length === 0) state = defaultState();
+          else if (state.activeChatId === id) state.activeChatId = remaining[remaining.length - 1];
+          saveState(); renderAll();
+        });
+        item.appendChild(titleEl); item.appendChild(delBtn);
+        chatListEl.appendChild(item);
       }
-    });
-    sendBtn.addEventListener("click", sendMessage);
+    }
 
-    async function sendMessage() {
-      const text = promptInput.value.trim();
-      const imageToSend = attachedImage;
+    function renderMessages() {
+      messagesEl.innerHTML = "";
+      const activeChat = state.chats[state.activeChatId];
+      if (!activeChat) return;
+      activeChat.messages.forEach((msg, idx) => {
+        const isThinkingPlaceholder = msg.role === "assistant" && msg.text === "Думаю...";
+        if (msg.role === "assistant" && isThinkingPlaceholder) {
+          const liveWrap = document.createElement("div");
+          liveWrap.className = "thoughts-wrap live";
+          liveWrap.style.maxWidth = "92%"; liveWrap.style.alignSelf = "flex-start"; liveWrap.style.margin = "0";
+          const liveHeader = document.createElement("div");
+          liveHeader.className = "thoughts-toggle"; liveHeader.style.cursor = "default";
+          liveHeader.innerHTML = '<span class="thoughts-live-label">🧠 Думки Васі — шукаю відповідь</span><span class="thinking-dots"><span></span><span></span><span></span></span>';
+          liveWrap.appendChild(liveHeader); messagesEl.appendChild(liveWrap); return;
+        }
+        if (msg.role === "assistant" && !isThinkingPlaceholder && msg.thoughts) {
+          const tWrap = document.createElement("div");
+          tWrap.className = "thoughts-wrap";
+          tWrap.style.maxWidth = "92%"; tWrap.style.alignSelf = "flex-start"; tWrap.style.margin = "0 0 -4px 0";
+          const tBtn = document.createElement("button"); tBtn.type = "button"; tBtn.className = "thoughts-toggle";
+          tBtn.innerHTML = "<span>🧠 Думки Васі</span><span>▾</span>";
+          const tPanel = document.createElement("div"); tPanel.className = "thoughts-panel"; tPanel.textContent = msg.thoughts;
+          tBtn.addEventListener("click", () => { const open = tWrap.classList.toggle("open"); tBtn.lastElementChild.textContent = open ? "▴" : "▾"; });
+          tWrap.appendChild(tBtn); tWrap.appendChild(tPanel); messagesEl.appendChild(tWrap);
+        }
+        const bubble = document.createElement("div"); bubble.className = "msg " + msg.role;
+        if (msg.role === "assistant") {
+          const meta = document.createElement("div"); meta.className = "msg-meta";
+          const author = document.createElement("span"); author.className = "msg-author"; author.textContent = "Вася"; meta.appendChild(author);
+          const speakingBadge = document.createElement("span"); speakingBadge.className = "speaking-badge" + (speakingIndex === idx ? " active" : ""); speakingBadge.textContent = "🔊 Говорить..."; meta.appendChild(speakingBadge);
+          bubble.appendChild(meta);
+        }
+        if (msg.image) { const img = document.createElement("img"); img.src = msg.image; img.alt = "Прикріплене фото"; bubble.appendChild(img); }
+        if (msg.text) {
+          if (msg.role === "assistant" && typeof marked !== "undefined") {
+            const bodyDiv = document.createElement("div");
+            bodyDiv.innerHTML = marked.parse(msg.text);
+            wrapTablesForMobile(bodyDiv); renderBookFractions(bodyDiv);
+            bubble.appendChild(bodyDiv);
+          } else {
+            const span = document.createElement("span"); span.textContent = msg.text; bubble.appendChild(span);
+          }
+        }
+        if (msg.role === "assistant" && msg.videoUrl) {
+          const vid = document.createElement("video"); vid.src = msg.videoUrl; vid.controls = true; vid.playsInline = true;
+          vid.style.maxWidth = "100%"; vid.style.borderRadius = "10px"; vid.style.marginTop = "8px";
+          bubble.appendChild(vid);
+        }
+        if (msg.role === "assistant" && Array.isArray(msg.photos) && msg.photos.length > 0) {
+          const photosWrap = document.createElement("div"); photosWrap.className = "reply-photos";
+          for (const item of msg.photos) {
+            const url = extractPhotoUrl(item); if (!url) continue;
+            const pImg = document.createElement("img"); pImg.src = url;
+            pImg.alt = (typeof item === "object" && item && (item.alt || item.query)) || "Фото";
+            pImg.loading = "lazy"; photosWrap.appendChild(pImg);
+          }
+          if (photosWrap.childElementCount > 0) bubble.appendChild(photosWrap);
+        }
+        if (msg.role === "assistant" && !isThinkingPlaceholder) {
+          const disclaimer = document.createElement("div"); disclaimer.className = "ai-disclaimer";
+          disclaimer.textContent = "Вася — це ШІ і може помилятися. Перевіряй важливі деталі."; bubble.appendChild(disclaimer);
+          const actions = document.createElement("div"); actions.className = "msg-actions";
+          const copyBtn = document.createElement("button"); copyBtn.type = "button"; copyBtn.className = "msg-action-btn"; copyBtn.textContent = "📋 Копіювати";
+          copyBtn.addEventListener("click", () => copyMessageText(msg.text, copyBtn));
+          const likeBtn = document.createElement("button"); likeBtn.type = "button"; likeBtn.className = "msg-action-btn" + (msg.feedback === "like" ? " active-like" : ""); likeBtn.textContent = "👍";
+          likeBtn.addEventListener("click", () => { msg.feedback = msg.feedback === "like" ? null : "like"; saveState(); renderMessages(); });
+          const dislikeBtn = document.createElement("button"); dislikeBtn.type = "button"; dislikeBtn.className = "msg-action-btn" + (msg.feedback === "dislike" ? " active-dislike" : ""); dislikeBtn.textContent = "👎";
+          dislikeBtn.addEventListener("click", () => { msg.feedback = msg.feedback === "dislike" ? null : "dislike"; saveState(); renderMessages(); });
+          const speakBtn = document.createElement("button"); const isSpeakingThis = speakingIndex === idx;
+          speakBtn.type = "button"; speakBtn.className = "msg-action-btn" + (isSpeakingThis ? " active-speak" : ""); speakBtn.textContent = isSpeakingThis ? "⏹ Стоп" : "🔊 Звук";
+          speakBtn.addEventListener("click", () => toggleSpeakMessage(idx, msg.text));
+          actions.appendChild(copyBtn); actions.appendChild(likeBtn); actions.appendChild(dislikeBtn); actions.appendChild(speakBtn);
+          bubble.appendChild(actions);
+        }
+        messagesEl.appendChild(bubble);
+      });
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function renderAll() {
+      renderChatList(); renderMessages(); updateAttachmentUi(); updateLimitUi(); updateActiveModelBadge();
+    }
+
+    composerForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (isRecognizing && recognition) recognition.stop();
+      const text = messageInput.value.trim();
+      const imageToSend = pendingImageBase64;
       if (!text && !imageToSend) return;
 
-      const selectedCustomModel = modelSelect.value;
-      const isVideoModelSelected = VIDEO_MODELS.has(selectedCustomModel);
-      const isVideoPrompt = looksLikeVideoPrompt(text);
+      const est = classifyLocal(text, Boolean(imageToSend));
+      const limit = (state.usage && state.usage.limit) || DAILY_LIMIT;
+      const used = (state.usage && state.usage.used) || 0;
+      if (est.cost > Math.max(0, limit - used)) {
+        alert(`Не вистачає ліміту: потрібно ${est.cost} од., залишилось ${Math.max(0, limit - used)} од.`);
+        return;
+      }
 
-      addMessage("user", text || "(зображення)", imageToSend ? { imageUrl: imageToSend } : {});
-      promptInput.value = "";
-      attachedImage = null;
-      fileInput.value = "";
-      previewBar.classList.remove("show");
+      stopSpeech(false);
+      const activeChat = state.chats[state.activeChatId];
+      if (activeChat.title === "Новий чат" && text) activeChat.title = text.slice(0, 32);
+      activeChat.messages.push({ role: "user", text, image: imageToSend || null });
+      const thinkingMsg = { role: "assistant", text: "Думаю...", photos: [], thoughts: "", feedback: null };
+      activeChat.messages.push(thinkingMsg);
+      saveState(); renderAll();
 
-      sendBtn.disabled = true;
-      statusText.textContent = (isVideoModelSelected || isVideoPrompt) ? "Генерую відео..." : "Думаю...";
+      messageInput.value = ""; imageInput.value = ""; pendingImageBase64 = null;
+      updateAttachmentUi(); updateLimitUi();
+
+      const effectiveMode = resolveEffectiveMode(modelSelect.value, text, Boolean(imageToSend));
+      const selectedLang = getSelectedLanguage();
+      const chosenModelObj = catalogModels.find((m) => m.id === selectedCustomModel);
+      const isVideoModelSelected = chosenModelObj && classifyModelCategory(chosenModelObj) === "video";
+      const isVideoPrompt = /(створи відео|згенеруй відео|відео як|відео де|create video|generate video)/i.test(text);
 
       try {
-        if (isVideoModelSelected || isVideoPrompt) {
-          const videoModelId = isVideoModelSelected && !selectedCustomModel.includes("/")
-            ? DEFAULT_AUDIO_VIDEO_MODEL
-            : (isVideoModelSelected ? selectedCustomModel : DEFAULT_AUDIO_VIDEO_MODEL);
-          const withAudio = audioToggle.checked;
+        const isVasiaImageSelected =
+          selectedCustomModel === "vasia-image-1.0" ||
+          modelSelect.value === "vasia-in" ||
+          String(selectedCustomModel || "").startsWith("vasia-in");
+        if (isVasiaImageSelected) {
+          let mod = null, importErr = "";
+          try {
+            mod = await import(`./vasia.image.js?v=${Date.now()}`);
+          } catch (err) {
+            importErr = (err && err.message) ? err.message : String(err);
+          }
+          const fallbackEngine = window.VasyaImageEngine || null;
+          const renderFn =
+            (mod && (mod.renderVasiaImagePngDataUrl || mod.render || (mod.default && (mod.default.renderVasiaImagePngDataUrl || mod.default.render)))) ||
+            (fallbackEngine && (fallbackEngine.renderVasiaImagePngDataUrl || fallbackEngine.render)) ||
+            window.renderVasiaImagePngDataUrl ||
+            null;
+          if (typeof renderFn === "function") {
+            const rawOut = await renderFn({ prompt: text || "сонячний день, пагорби, ставок", image: imageToSend || null, width: 1024, height: 768 });
+            const pngUrl = typeof rawOut === "string" ? rawOut : (rawOut && rawOut.dataUrl);
+            if (pngUrl) {
+              thinkingMsg.text = "Намальовано локально (**vasia.image**). Можна одразу передати в Wan 2.2.";
+              thinkingMsg.photos = [{ image_url: pngUrl, alt: text || "vasia.image" }];
+              thinkingMsg.thoughts = "• Локальний рендер через vasia.image.js\n• Без сервера та лімітів";
+            } else {
+              thinkingMsg.text = "vasia.image.js не повернув зображення.";
+              thinkingMsg.photos = [];
+              thinkingMsg.thoughts = "• Порожній результат рендеру";
+            }
+          } else {
+            thinkingMsg.text = `Не вдалося завантажити \`./vasia.image.js\`: ${importErr || "експорт renderVasiaImagePngDataUrl не знайдено"}.`;
+            thinkingMsg.photos = [];
+            thinkingMsg.thoughts = `• Помилка імпорту ./vasia.image.js\n• ${importErr || "missing export"}`;
+          }
+          saveState(); renderAll(); return;
+        }
 
+        if (isVideoModelSelected || isVideoPrompt) {
+          const videoModelId = isVideoModelSelected && !selectedCustomModel.includes("/") ? "Upsampler/LTX-2.5" : (isVideoModelSelected ? selectedCustomModel : "Upsampler/LTX-2.5");
           const vController = new AbortController();
           const vTimer = setTimeout(() => vController.abort(), 75000);
           const vRes = await fetch("/api/video", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            signal: vController.signal,
-            body: JSON.stringify({
-              prompt: text || "cinematic video with ambient sound",
-              model: videoModelId,
-              image: imageToSend || null,
-              with_audio: withAudio
-            })
+            method: "POST", headers: { "Content-Type": "application/json" }, signal: vController.signal,
+            body: JSON.stringify({ prompt: text || "cinematic video with ambient sound", model: videoModelId, image: imageToSend || null, with_audio: true })
           }).finally(() => clearTimeout(vTimer));
-
-          const ctype = (vRes.headers.get("content-type") || "").toLowerCase();
-          if (ctype.startsWith("video/")) {
-            const blob = await vRes.blob();
-            const blobUrl = URL.createObjectURL(blob);
+          const vCt = vRes.headers.get("content-type") || "";
+          if (vRes.ok && vCt.startsWith("video/")) {
+            const vBlob = await vRes.blob();
+            const vUrl = URL.createObjectURL(vBlob);
             const hasAudioHdr = vRes.headers.get("x-video-has-audio") === "true";
-            addMessage("assistant", hasAudioHdr ? "Готово (відео зі звуком):" : "Готово:", {
-              videoUrl: blobUrl,
-              meta: `Модель: ${vRes.headers.get("x-video-model") || videoModelId}`
-            });
+            thinkingMsg.videoUrl = vUrl;
+            thinkingMsg.text = hasAudioHdr
+              ? `Відео зі звуком готове (${videoModelId}): [Завантажити MP4](${vUrl})`
+              : `Відео готове (${videoModelId}): [Завантажити MP4](${vUrl})`;
+            thinkingMsg.thoughts = `• Генерація відео через /api/video\n• Модель: ${videoModelId}\n• Аудіо: ${hasAudioHdr ? "так" : "ні"}`;
           } else {
-            const data = await vRes.json().catch(() => ({}));
-            if (data.video_url) {
-              addMessage("assistant", data.has_audio ? "Готово (відео зі звуком):" : "Готово:", {
-                videoUrl: data.video_url,
-                meta: `Модель: ${data.model || videoModelId}`
-              });
-            } else {
-              addMessage(
-                "assistant",
-                data.reason || data.error || "Не вдалося згенерувати відео.",
-                { meta: data.status ? `Статус: ${data.status}` : "" }
-              );
-            }
+            const vErrText = await vRes.text();
+            let vErr = {};
+            try { vErr = vErrText ? JSON.parse(vErrText) : {}; } catch {}
+            const detail = (vErr.detail && (vErr.detail.error || vErr.detail.detail)) || vErr.error || vErrText.slice(0, 220) || `HTTP ${vRes.status}`;
+            thinkingMsg.text = `Не вдалося згенерувати відео (${videoModelId}): ${detail}`;
+            thinkingMsg.thoughts = `• Спроба генерації відео через /api/video\n• Статус: ${vRes.status}`;
           }
-          statusText.textContent = "Готово";
-          return;
+          saveState(); renderAll(); return;
         }
 
-        const cRes = await fetch("/api/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
+        const chatModelToSend = (selectedCustomModel && !isVideoModelSelected) ? selectedCustomModel : null;
+        const cController = new AbortController();
+        const cTimer = setTimeout(() => cController.abort(), 45000);
+        const res = await fetch("/api/chat", {
+          method: "POST", headers: { "Content-Type": "application/json" }, signal: cController.signal,
           body: JSON.stringify({
-            message: text,
-            image: imageToSend || null,
-            model: selectedCustomModel,
-            history: history.slice(-10)
+            message: text, model: chatModelToSend, model_mode: effectiveMode, web_mode: "auto",
+            language: selectedLang, image: imageToSend, client_id: state.clientId,
+            history: activeChat.messages.slice(-8, -1).map((m) => ({ role: m.role, content: m.text || "" }))
           })
-        });
-        const cData = await cRes.json().catch(() => ({}));
-        if (!cRes.ok) {
-          addMessage("assistant", cData.detail?.message || cData.error || `Помилка HTTP ${cRes.status}`);
-        } else {
-          const reply = cData.reply || "";
-          history.push({ role: "user", content: text });
-          history.push({ role: "assistant", content: reply });
-          addMessage("assistant", reply, { meta: cData._provider ? `Провайдер: ${cData._provider}` : "" });
-        }
-        statusText.textContent = "Готово";
-      } catch (err) {
-        addMessage("assistant", err.name === "AbortError" ? "Перевищено час очікування відповіді." : `Помилка: ${err.message}`);
-        statusText.textContent = "Помилка";
-      } finally {
-        sendBtn.disabled = false;
-      }
-    }
+        }).finally(() => clearTimeout(cTimer));
+        const rawText = await res.text();
+        let data = {};
+        try { data = rawText ? JSON.parse(rawText) : {}; } catch { data = { error: rawText ? rawText.slice(0, 300) : `HTTP ${res.status}` }; }
+        const detailErr = data && data.detail && typeof data.detail === "object" ? (data.detail.message || JSON.stringify(data.detail)) : (typeof data.detail === "string" ? data.detail : "");
+        const replyText = data.reply || data.response || data.choices?.[0]?.message?.content || data.error || detailErr || (res.ok ? "Порожня відповідь від сервера." : `Помилка сервера (HTTP ${res.status}).`);
+        const replyPhotos = Array.isArray(data.photos) ? data.photos : [];
+        const didSearch = typeof data.used_search === "boolean" ? data.used_search : null;
 
-    loadModels();
+        thinkingMsg.text = replyText;
+        thinkingMsg.photos = replyPhotos;
+        thinkingMsg.thoughts = typeof data.thoughts === "string" && data.thoughts.trim()
+          ? data.thoughts.trim()
+          : buildThoughtsTrace({ userText: text, replyText, photos: replyPhotos, effectiveMode, language: selectedLang, hadImage: Boolean(imageToSend), isError: !res.ok && !replyPhotos.length, usedSearch: didSearch });
+
+        if (typeof data.used === "number" && typeof data.limit === "number") {
+          state.usage = { day: todayUtc(), used: data.used, limit: data.limit };
+        }
+      } catch {
+        thinkingMsg.text = "Не вдалося з'єднатися з сервером.";
+        thinkingMsg.photos = [];
+        thinkingMsg.thoughts = buildThoughtsTrace({ userText: text, replyText: "", photos: [], effectiveMode, language: selectedLang, hadImage: Boolean(imageToSend), isError: true, usedSearch: false });
+      }
+
+      saveState(); renderAll();
+    });
+
+    renderAll();
   </script>
 </body>
 </html>

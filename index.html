@@ -1524,7 +1524,10 @@
       const isVideoPrompt = /(створи відео|згенеруй відео|відео як|відео де|create video|generate video)/i.test(text);
 
       try {
-        const isVasiaImageSelected = selectedCustomModel === "vasia-image-1.0";
+        const isVasiaImageSelected =
+          selectedCustomModel === "vasia-image-1.0" ||
+          modelSelect.value === "vasia-in" ||
+          String(selectedCustomModel || "").startsWith("vasia-in");
         if (isVasiaImageSelected) {
           let mod = null, importErr = "";
           try {
@@ -1532,7 +1535,12 @@
           } catch (err) {
             importErr = (err && err.message) ? err.message : String(err);
           }
-          const renderFn = mod && (mod.renderVasiaImagePngDataUrl || mod.render || (mod.default && (mod.default.renderVasiaImagePngDataUrl || mod.default.render)));
+          const fallbackEngine = window.VasyaImageEngine || null;
+          const renderFn =
+            (mod && (mod.renderVasiaImagePngDataUrl || mod.render || (mod.default && (mod.default.renderVasiaImagePngDataUrl || mod.default.render)))) ||
+            (fallbackEngine && (fallbackEngine.renderVasiaImagePngDataUrl || fallbackEngine.render)) ||
+            window.renderVasiaImagePngDataUrl ||
+            null;
           if (typeof renderFn === "function") {
             const rawOut = await renderFn({ prompt: text || "сонячний день, пагорби, ставок", image: imageToSend || null, width: 1024, height: 768 });
             const pngUrl = typeof rawOut === "string" ? rawOut : (rawOut && rawOut.dataUrl);

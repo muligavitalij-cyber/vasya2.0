@@ -372,5 +372,5 @@
   window.renderVasiaImagePngDataUrl = renderVasiaImagePngDataUrl;
 })();
 
-export { render as renderVasyaImage, renderVasiaImagePngDataUrl };
+export { render, render as renderVasyaImage, renderVasiaImagePngDataUrl };
 export default window.VasyaImageEngine;

@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-app = FastAPI(title="Vasya Backend Proxy", version="2.5.4")
+app = FastAPI(title="Vasya Backend Proxy", version="2.6.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -243,7 +243,15 @@ async def media_search(request: Request):
     unsplash_key = os.getenv("UNSPLASH_ACCESS_KEY", "").strip()
     pixabay_key = os.getenv("PIXABAY_API_KEY", "").strip()
     photos: List[Dict[str, Any]] = []
+    seen_urls = set()
     sources = set()
+
+    def add_photo(url: str, source: str, query: str) -> None:
+        if not url or url in seen_urls:
+            return
+        seen_urls.add(url)
+        photos.append({"image_url": url, "source": source, "query": query})
+        sources.add(source)
 
     async with httpx.AsyncClient(timeout=12.0) as client:
         for q in queries:
@@ -259,8 +267,7 @@ async def media_search(request: Request):
                             urls = item.get("urls") or {}
                             url = urls.get("regular") or urls.get("full") or ""
                             if url and (item.get("width") or 0) >= 600:
-                                photos.append({"image_url": url, "source": "unsplash", "query": q})
-                                sources.add("unsplash")
+                                add_photo(url, "unsplash", q)
                 except Exception:
                     pass
 
@@ -268,49 +275,52 @@ async def media_search(request: Request):
                 try:
                     r = await client.get(
                         "https://pixabay.com/api/",
-                        params={"key": pixabay_key, "q": q, "image_type": "photo", "per_page": 3, "safesearch": "true"},
+                        params={
+                            "key": pixabay_key,
+                            "q": q,
+                            "image_type": "photo",
+                            "per_page": 3,
+                            "safesearch": "true",
+                        },
                     )
                     if r.status_code == 200:
                         for item in (r.json().get("hits") or []):
                             url = item.get("largeImageURL") or item.get("webformatURL") or ""
                             if url and (item.get("imageWidth") or 0) >= 600:
-                                photos.append({"image_url": url, "source": "pixabay", "query": q})
-                                sources.add("pixabay")
+                                add_photo(url, "pixabay", q)
                 except Exception:
                     pass
 
-            if not photos:
-                try:
-                    r = await client.get(
-                        "https://commons.wikimedia.org/w/api.php",
-                        params={
-                            "action": "query",
-                            "generator": "search",
-                            "gsrnamespace": 6,
-                            "gsrsearch": q,
-                            "gsrlimit": 3,
-                            "prop": "imageinfo",
-                            "iiprop": "url|size|mime",
-                            "format": "json",
-                        },
-                        headers={"User-Agent": "VasyaAI/2.1 (mobile-web)"},
-                    )
-                    if r.status_code == 200:
-                        pages = ((r.json().get("query") or {}).get("pages") or {}).values()
-                        for page in pages:
-                            infos = page.get("imageinfo") or []
-                            if not infos:
-                                continue
-                            info = infos[0]
-                            mime = str(info.get("mime") or "")
-                            url = info.get("url") or ""
-                            if mime.startswith("image/") and "svg" not in mime and url and (info.get("width") or 0) >= 600:
-                                photos.append({"image_url": url, "source": "wikimedia", "query": q})
-                                sources.add("wikimedia")
-                except Exception:
-                    pass
+            try:
+                r = await client.get(
+                    "https://commons.wikimedia.org/w/api.php",
+                    params={
+                        "action": "query",
+                        "generator": "search",
+                        "gsrnamespace": 6,
+                        "gsrsearch": q,
+                        "gsrlimit": 3,
+                        "prop": "imageinfo",
+                        "iiprop": "url|size|mime",
+                        "format": "json",
+                    },
+                    headers={"User-Agent": "VasyaAI/2.6 (mobile-web)"},
+                )
+                if r.status_code == 200:
+                    pages = ((r.json().get("query") or {}).get("pages") or {}).values()
+                    for page in pages:
+                        infos = page.get("imageinfo") or []
+                        if not infos:
+                            continue
+                        info = infos[0]
+                        mime = str(info.get("mime") or "")
+                        url = info.get("url") or ""
+                        if mime.startswith("image/") and "svg" not in mime and url and (info.get("width") or 0) >= 600:
+                            add_photo(url, "wikimedia", q)
+            except Exception:
+                pass
 
-    return {"photos": photos[:9], "sources": sorted(sources)}
+    return {"photos": photos[:12], "sources": sorted(sources)}
 
 
 @app.post("/api/chat")

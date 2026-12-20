@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
-app = FastAPI(title="Vasya Backend Proxy", version="2.6.1")
+app = FastAPI(title="Vasya Backend Proxy", version="2.6.2")
 
 app.add_middleware(
     CORSMiddleware,
@@ -43,16 +43,48 @@ CLOUDFLARE_MODEL_CATALOG: List[Dict[str, Any]] = [
 
 VIDEO_SPACE_CATALOG: List[Dict[str, Any]] = [
     {
+        "id": "Upsampler/LTX-2.5",
+        "name": "LTX 2.5 (Audio + Video)",
+        "type": "space",
+        "status": "running_zero",
+        "task": "video_audio",
+        "has_audio": True,
+        "space_url": os.getenv("LTX_VIDEO_SPACE_URL", "https://upsampler-ltx-2-5.hf.space"),
+    },
+    {
+        "id": "kandinskylab/Kandinsky-6.0-Pro-Distill-5s",
+        "name": "Kandinsky 6.0 Pro Distill 5s (Audio)",
+        "type": "space",
+        "status": "running_zero",
+        "task": "video_audio",
+        "has_audio": True,
+        "space_url": os.getenv("KANDINSKY_VIDEO_SPACE_URL", "https://kandinskylab-kandinsky-6-0-pro-distill-5s.hf.space"),
+    },
+    {
         "id": "Ridinthatjawn/Wan_2.2_I2V_14B_Custom_Lora",
         "name": "Wan 2.2 I2V 14B Lightning",
         "type": "space",
         "status": "running_zero",
         "task": "image_to_video",
+        "has_audio": False,
+        "space_url": os.getenv("WAN_SPACE_URL", "https://ridinthatjawn-wan-2-2-i2v-14b-custom-lora.hf.space"),
     },
 ]
 
 WAN_SPACE_MODEL = "Ridinthatjawn/Wan_2.2_I2V_14B_Custom_Lora"
-WAN_SPACE_URL = "https://ridinthatjawn-wan-2-2-i2v-14b-custom-lora.hf.space"
+WAN_SPACE_URL = os.getenv("WAN_SPACE_URL", "https://ridinthatjawn-wan-2-2-i2v-14b-custom-lora.hf.space")
+AUDIO_VIDEO_DEFAULT_MODEL = "Upsampler/LTX-2.5"
+
+
+def _resolve_video_space(model_id: Optional[str], with_audio: bool = True) -> tuple[str, str, bool]:
+    if model_id:
+        for item in VIDEO_SPACE_CATALOG:
+            if item["id"] == model_id:
+                return item["id"], item["space_url"], bool(item.get("has_audio"))
+    if with_audio:
+        audio_item = VIDEO_SPACE_CATALOG[0]
+        return audio_item["id"], audio_item["space_url"], True
+    return WAN_SPACE_MODEL, WAN_SPACE_URL, False
 
 
 class ChatMessage(BaseModel):
@@ -77,7 +109,7 @@ class VideoRequest(BaseModel):
     guidance_scale: Optional[float] = 1.0
     duration_seconds: Optional[float] = 4.0
     fps: Optional[int] = None
-
+    with_audio: Optional[bool] = True
 
 
 HF_TEXT_MODEL_CATALOG: List[Dict[str, Any]] = [
@@ -298,8 +330,6 @@ def build_providers() -> List[Dict[str, str]]:
             "model": os.getenv(f"GEMINI_MODEL_{idx}", gemini_model).strip(),
         })
 
-
-
     hf_default_model = os.getenv("HF_MODEL", "google/gemma-4-31B-it").strip()
     for idx, token in enumerate(_collect_hf_tokens(), start=1):
         providers.append({
@@ -344,7 +374,8 @@ async def health() -> Dict[str, Any]:
         "models": {p["name"]: p["model"] for p in providers},
         "video_configured": bool(os.getenv("HF_TOKEN", "").strip() or os.getenv("VIDEO_API_URL", "").strip()),
         "external_video_api_configured": bool(os.getenv("VIDEO_API_URL", "").strip()),
-        "video_model": WAN_SPACE_MODEL,
+        "video_model": AUDIO_VIDEO_DEFAULT_MODEL,
+        "video_audio_enabled": True,
         "media_search_configured": {
             "unsplash": bool(os.getenv("UNSPLASH_ACCESS_KEY", "").strip()),
             "pixabay": bool(os.getenv("PIXABAY_API_KEY", "").strip()),
@@ -728,12 +759,15 @@ async def _try_external_video_api(
     api_key = os.getenv("VIDEO_API_KEY", "").strip()
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
+    with_audio = bool(True if req.with_audio is None else req.with_audio)
     payload = {
         "prompt": req.prompt,
         "image": req.image,
         "duration_seconds": duration_val,
         "frame_multiplier": 16,
         "fps": req.fps,
+        "with_audio": with_audio,
+        "model": req.model or AUDIO_VIDEO_DEFAULT_MODEL,
     }
     try:
         resp = await client.post(api_url, headers=headers, json=payload, timeout=20.0)
@@ -741,20 +775,31 @@ async def _try_external_video_api(
             data = resp.json()
             url = _extract_video_url(data)
             if url:
-                return {"status": "complete", "model": "external_video_api", "video_url": url}
+                return {
+                    "status": "complete",
+                    "model": req.model or "external_video_api",
+                    "video_url": url,
+                    "has_audio": with_audio,
+                }
     except Exception:
         return None
     return None
 
 
-async def _prepare_and_submit_wan(client: httpx.AsyncClient, req: VideoRequest) -> tuple[str, float, int]:
+async def _prepare_and_submit_video_space(
+    client: httpx.AsyncClient,
+    req: VideoRequest,
+    chosen_model: str,
+    space_url: str,
+) -> tuple[str, float, int]:
     hf_token = os.getenv("HF_TOKEN", "").strip()
     headers = {"Content-Type": "application/json"}
     if hf_token:
         headers["Authorization"] = f"Bearer {hf_token}"
 
     img_raw = (req.image or "").strip()
-    if not img_raw:
+    is_wan_i2v = chosen_model == WAN_SPACE_MODEL
+    if is_wan_i2v and not img_raw:
         raise HTTPException(
             status_code=400,
             detail="Для генерації відео через Wan 2.2 I2V спочатку прикріпіть зображення.",
@@ -771,7 +816,7 @@ async def _prepare_and_submit_wan(client: httpx.AsyncClient, req: VideoRequest) 
             img_bytes = base64.b64decode(b64_data)
             up_headers = {"Authorization": f"Bearer {hf_token}"} if hf_token else {}
             up_resp = await client.post(
-                f"{WAN_SPACE_URL}/gradio_api/upload",
+                f"{space_url}/gradio_api/upload",
                 headers=up_headers,
                 files={"files": (f"input.{ext}", img_bytes, f"image/{ext}")},
             )
@@ -785,7 +830,7 @@ async def _prepare_and_submit_wan(client: httpx.AsyncClient, req: VideoRequest) 
                 up_path = uploaded_paths[0]
                 image_file_obj = {
                     "path": up_path,
-                    "url": f"{WAN_SPACE_URL}/gradio_api/file={up_path}",
+                    "url": f"{space_url}/gradio_api/file={up_path}",
                     "meta": {"_type": "gradio.FileData"},
                 }
         except HTTPException:
@@ -799,12 +844,16 @@ async def _prepare_and_submit_wan(client: httpx.AsyncClient, req: VideoRequest) 
             "meta": {"_type": "gradio.FileData"},
         }
 
-    if not image_file_obj:
+    if is_wan_i2v and not image_file_obj:
         raise HTTPException(status_code=400, detail="Не вдалося обробити вхідне зображення")
 
-    payload = _build_wan_payload(req, image_file_obj, steps_val, duration_val)
+    if is_wan_i2v:
+        payload = _build_wan_payload(req, image_file_obj, steps_val, duration_val)
+    else:
+        payload = {"data": [req.prompt, duration_val, True]}
+
     submit_resp = await client.post(
-        f"{WAN_SPACE_URL}/gradio_api/call/generate_video",
+        f"{space_url}/gradio_api/call/generate_video",
         headers=headers,
         json=payload,
     )
@@ -824,6 +873,9 @@ async def _prepare_and_submit_wan(client: httpx.AsyncClient, req: VideoRequest) 
 @app.post("/api/video/start")
 async def start_video(req: VideoRequest):
     duration_val = max(3.0, min(5.0, float(req.duration_seconds or 4.0)))
+    with_audio = bool(True if req.with_audio is None else req.with_audio)
+    chosen_model, space_url, space_has_audio = _resolve_video_space(req.model, with_audio)
+
     async with httpx.AsyncClient(timeout=30.0) as client:
         ext = await _try_external_video_api(client, req, duration_val)
         if ext:
@@ -832,15 +884,17 @@ async def start_video(req: VideoRequest):
                 "model": ext["model"],
                 "video_url": ext["video_url"],
                 "duration_seconds": duration_val,
+                "has_audio": bool(ext.get("has_audio")),
             }
         try:
-            event_id, duration_val, steps_val = await _prepare_and_submit_wan(client, req)
+            event_id, duration_val, steps_val = await _prepare_and_submit_video_space(client, req, chosen_model, space_url)
             return {
                 "status": "started",
-                "model": WAN_SPACE_MODEL,
+                "model": chosen_model,
                 "event_id": event_id,
                 "duration_seconds": duration_val,
                 "steps": steps_val,
+                "has_audio": space_has_audio,
             }
         except HTTPException as exc:
             return {
@@ -849,14 +903,16 @@ async def start_video(req: VideoRequest):
                 "reason": str(exc.detail),
                 "prompt": req.prompt,
                 "duration_seconds": duration_val,
+                "has_audio": space_has_audio,
             }
 
 
 @app.get("/api/video/status/{event_id}")
-async def check_video_status(event_id: str):
+async def check_video_status(event_id: str, model: Optional[str] = None, with_audio: bool = True):
+    chosen_model, space_url, space_has_audio = _resolve_video_space(model, with_audio)
     hf_token = os.getenv("HF_TOKEN", "").strip()
     headers = {"Authorization": f"Bearer {hf_token}"} if hf_token else {}
-    stream_url = f"{WAN_SPACE_URL}/gradio_api/call/generate_video/{event_id}"
+    stream_url = f"{space_url}/gradio_api/call/generate_video/{event_id}"
 
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(8.0, read=8.0)) as client:
@@ -883,8 +939,9 @@ async def check_video_status(event_id: str):
                                 return {"status": "error", "error": "Space завершив роботу, але не повернув URL відео"}
                             return {
                                 "status": "complete",
-                                "model": WAN_SPACE_MODEL,
+                                "model": chosen_model,
                                 "video_url": video_url,
+                                "has_audio": space_has_audio,
                             }
     except httpx.ReadTimeout:
         return {"status": "processing"}
@@ -898,6 +955,8 @@ async def check_video_status(event_id: str):
 async def generate_video(req: VideoRequest):
     duration_val = max(3.0, min(5.0, float(req.duration_seconds or 4.0)))
     fps_val = int(req.fps) if req.fps else None
+    with_audio = bool(True if req.with_audio is None else req.with_audio)
+    chosen_model, space_url, space_has_audio = _resolve_video_space(req.model, with_audio)
 
     async with httpx.AsyncClient(timeout=httpx.Timeout(45.0, read=45.0)) as client:
         ext = await _try_external_video_api(client, req, duration_val)
@@ -905,7 +964,7 @@ async def generate_video(req: VideoRequest):
             return JSONResponse(content=ext)
 
         try:
-            event_id, duration_val, _ = await _prepare_and_submit_wan(client, req)
+            event_id, duration_val, _ = await _prepare_and_submit_video_space(client, req, chosen_model, space_url)
         except HTTPException as exc:
             return JSONResponse(
                 status_code=200,
@@ -915,12 +974,13 @@ async def generate_video(req: VideoRequest):
                     "reason": str(exc.detail),
                     "prompt": req.prompt,
                     "duration_seconds": duration_val,
+                    "has_audio": space_has_audio,
                 },
             )
 
         hf_token = os.getenv("HF_TOKEN", "").strip()
         stream_headers = {"Authorization": f"Bearer {hf_token}"} if hf_token else {}
-        stream_url = f"{WAN_SPACE_URL}/gradio_api/call/generate_video/{event_id}"
+        stream_url = f"{space_url}/gradio_api/call/generate_video/{event_id}"
 
         current_event = ""
         final_payload: Any = None
@@ -937,6 +997,7 @@ async def generate_video(req: VideoRequest):
                             "reason": f"Stream HTTP {stream_resp.status_code}: {body[:300]}",
                             "prompt": req.prompt,
                             "duration_seconds": duration_val,
+                            "has_audio": space_has_audio,
                         },
                     )
 
@@ -954,6 +1015,7 @@ async def generate_video(req: VideoRequest):
                                     "reason": _parse_gradio_error(raw_data),
                                     "prompt": req.prompt,
                                     "duration_seconds": duration_val,
+                                    "has_audio": space_has_audio,
                                 },
                             )
                         if current_event == "complete":
@@ -972,22 +1034,24 @@ async def generate_video(req: VideoRequest):
                     "event_id": event_id,
                     "prompt": req.prompt,
                     "duration_seconds": duration_val,
+                    "has_audio": space_has_audio,
                 },
             )
 
         video_url = _extract_video_url(final_payload)
         if not video_url:
-            return JSONResponse(content={"model": WAN_SPACE_MODEL, "result": final_payload})
+            return JSONResponse(content={"model": chosen_model, "result": final_payload, "has_audio": space_has_audio})
 
         vid_resp = await client.get(video_url, headers=stream_headers)
         if vid_resp.status_code >= 400:
-            return JSONResponse(content={"model": WAN_SPACE_MODEL, "video_url": video_url})
+            return JSONResponse(content={"model": chosen_model, "video_url": video_url, "has_audio": space_has_audio})
 
         media_type = vid_resp.headers.get("content-type", "video/mp4")
         resp_headers = {
-            "X-Video-Model": WAN_SPACE_MODEL,
+            "X-Video-Model": chosen_model,
             "X-Video-Duration-Seconds": str(duration_val),
             "X-Video-Frame-Multiplier": "16",
+            "X-Video-Has-Audio": str(space_has_audio).lower(),
         }
         if fps_val:
             resp_headers["X-Video-Fps"] = str(fps_val)
@@ -1006,12 +1070,13 @@ async def test_video(request: Request):
         body = await request.json()
     except Exception:
         body = {}
-    prompt = body.get("prompt") or "cinematic drone shot over pine forest at sunset, smooth camera"
+    prompt = body.get("prompt") or "cinematic drone shot over pine forest at sunset, ambient wind sound"
     req = VideoRequest(
         prompt=prompt,
         model=body.get("model"),
         image=body.get("image"),
         duration_seconds=body.get("duration_seconds", 4.0),
         fps=body.get("fps"),
+        with_audio=body.get("with_audio", True),
     )
     return await generate_video(req)
